@@ -6,9 +6,9 @@ Chatbot local para responder preguntas frecuentes de la Universidad Politécnica
 
 | Integrante | Rol |
 | :--- | :--- |
-| **Marco Trejo** | Ingeniería de datos, corpus, calibración OOD y pruebas (`data/corpus_upq.csv`, `src/entrenamiento.py`, `src/test_app.py`) |
-| **Fernanda López** | Preprocesamiento, experimentación y evaluación ML (`src/preprocess.py`, `notebooks/entrenamiento_evaluacion.ipynb`, `models/`) |
-| **Andrés González** | Arquitectura base, interfaz Streamlit, integración Git y documentación (`app.py`, `docs/`, `README.md`) |
+| **Marco Trejo** | Corpus de datos, entrenamiento final, calibración OOD y pruebas (`data/corpus_upq.csv`, `src/validate_corpus.py`, `src/entrenamiento.py`, `src/test_app.py`) |
+| **Fernanda López** | Evaluación ML en notebook (Fase 3) y documentación/entorno (`notebooks/entrenamiento_evaluacion.ipynb`, `requirements.txt`, `README.md`) |
+| **Andrés González** | Arquitectura base, preprocesamiento, interfaz Streamlit, integración Git y documentación (`src/preprocess.py`, `app.py`, `docs/`, `README.md`) |
 
 ## Cómo funciona
 
