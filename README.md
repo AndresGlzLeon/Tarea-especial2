@@ -57,6 +57,14 @@ chatbot-upq/
 └── README.md
 ```
 
+## Requisitos previos
+
+Antes de instalar y ejecutar el chatbot, es necesario contar con lo siguiente:
+
+- **Python 3:** instalado en el equipo para ejecutar la aplicación y sus scripts.
+- **Git:** necesario para clonar el repositorio.
+- **Conexión a internet:** necesaria para descargar las dependencias del proyecto durante la instalación.
+
 ## Instalación y uso
 
 1. Clonar el repositorio y entrar a la carpeta:
