@@ -6,9 +6,9 @@ Chatbot local para responder preguntas frecuentes de la Universidad Politécnica
 
 | Integrante | Rol |
 | :--- | :--- |
-| `[Nombre Completo Integrante 1]` | Datos y corpus (`data/corpus_upq.csv`) |
-| `[Nombre Completo Integrante 2]` | Preprocesamiento y modelos (`src/preprocess.py`, `notebooks/`, `models/`) |
-| `[Nombre Completo Integrante 3]` | Interfaz y documentación (`app.py`, `docs/`, `README.md`) |
+| **Marco Trejo** | Ingeniería de datos, corpus, calibración OOD y pruebas (`data/corpus_upq.csv`, `src/entrenamiento.py`, `src/test_app.py`) |
+| **Fernanda López** | Preprocesamiento, experimentación y evaluación ML (`src/preprocess.py`, `notebooks/entrenamiento_evaluacion.ipynb`, `models/`) |
+| **Andrés González** | Arquitectura base, interfaz Streamlit, integración Git y documentación (`app.py`, `docs/`, `README.md`) |
 
 ## Cómo funciona
 
@@ -61,8 +61,8 @@ chatbot-upq/
 
 1. Clonar el repositorio y entrar a la carpeta:
    ```bash
-   git clone <URL_DEL_REPOSITORIO>
-   cd chatbot-upq
+   git clone https://github.com/AndresGlzLeon/Tarea-especial2.git
+   cd Tarea-especial2
    ```
 
 2. Crear y activar el entorno virtual:
@@ -82,12 +82,18 @@ chatbot-upq/
    pip install -r requirements.txt
    ```
 
-4. Ejecutar la aplicación:
+4. (Opcional) Validar el corpus y correr la batería de pruebas:
+   ```bash
+   python src/validate_corpus.py
+   python src/test_app.py
+   ```
+
+5. Ejecutar la aplicación:
    ```bash
    streamlit run app.py
    ```
 
-5. (Opcional) Re-ejecutar el notebook de entrenamiento:
+6. (Opcional) Re-ejecutar el notebook de entrenamiento:
    ```bash
    jupyter notebook notebooks/entrenamiento_evaluacion.ipynb
    ```
