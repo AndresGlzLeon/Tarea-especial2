@@ -21,9 +21,9 @@ Chatbot local para responder preguntas frecuentes de la Universidad Politécnica
 
 | Modelo | Accuracy (Test) | Precision Macro | Recall Macro | F1 Macro (Test) | F1 Macro CV (5-fold) | Errores (Test) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`CalibratedClassifierCV(LinearSVC)`** 🏆 | **0.8148** | **0.8359** | **0.8152** | **0.8167** | **0.8124 ± 0.0170** | **30 / 162** |
-| `LogisticRegression` | 0.8148 | 0.8306 | 0.8152 | 0.8157 | 0.8037 ± 0.0235 | 30 / 162 |
-| `MultinomialNB` | 0.7654 | 0.8157 | 0.7667 | 0.7654 | 0.7719 ± 0.0246 | 38 / 162 |
+| **`CalibratedClassifierCV(LinearSVC)`** 🏆 | **0.8148** | **0.8290** | **0.8164** | **0.8167** | **0.8124 ± 0.0170** | **30 / 162** |
+| `LogisticRegression` | 0.8148 | 0.8306 | 0.8152 | 0.8157 | 0.8013 ± 0.0261 | 30 / 162 |
+| `MultinomialNB` | 0.8086 | 0.8288 | 0.8091 | 0.8089 | 0.7792 ± 0.0198 | 31 / 162 |
 
 ## Estructura
 
@@ -88,12 +88,18 @@ chatbot-upq/
    python src/test_app.py
    ```
 
-5. Ejecutar la aplicación:
+5. Entrenar el modelo (regenera `models/modelo.pkl`, `models/vectorizador.pkl` y `reports/`):
+   ```bash
+   python src/entrenamiento.py
+   ```
+   Los artefactos ya vienen incluidos en el repositorio, por lo que este paso es opcional para usar la app.
+
+6. Ejecutar la aplicación:
    ```bash
    streamlit run app.py
    ```
 
-6. (Opcional) Re-ejecutar el notebook de entrenamiento:
+7. (Opcional) Re-ejecutar el notebook de entrenamiento:
    ```bash
    jupyter notebook notebooks/entrenamiento_evaluacion.ipynb
    ```
