@@ -1,14 +1,5 @@
-"""Pipeline completo de entrenamiento, evaluación, análisis de errores y calibración OOD.
-
-Implementa las Fases 3 y 4 del cronograma del proyecto chatbot-upq:
-- Split 80/20 estratificado (random_state=42)
-- TF-IDF ajustado solo en train (prevención de data leakage)
-- Comparativa de 3 modelos: LogisticRegression, CalibratedClassifierCV(LinearSVC), MultinomialNB
-- Validación cruzada 5-fold con Pipeline (TfidfVectorizer encapsulado)
-- Matrices de confusión (guardadas como PNG)
-- Análisis automático de errores
-- Calibración de fallback con consultas fuera de dominio (OOD)
-- Exportación de artefactos: modelo.pkl, vectorizador.pkl, metrics.json
+"""
+Xd
 """
 
 from __future__ import annotations
@@ -41,7 +32,7 @@ from sklearn.model_selection import (
     train_test_split,
 )
 from sklearn.naive_bayes import MultinomialNB
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.svm import LinearSVC
 
 # ── Rutas ──────────────────────────────────────────────────────────────────────
@@ -52,6 +43,8 @@ REPORTS_DIR = BASE_DIR / "reports"
 VECTORIZER_OUTPUT = MODELS_DIR / "vectorizador.pkl"
 MODEL_OUTPUT = MODELS_DIR / "modelo.pkl"
 METRICS_OUTPUT = REPORTS_DIR / "metrics.json"
+OOD_DATA_PATH = BASE_DIR / "data" / "fuera_dominio.csv"
+DETECTOR_OUTPUT = MODELS_DIR / "detector_ood.pkl"
 
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -60,6 +53,18 @@ REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 from src.preprocess import limpiar_texto
+
+def crear_vectorizador() -> FeatureUnion:
+    """TF-IDF combinado: n-gramas de palabras + n-gramas de caracteres.
+
+    Los n-gramas de caracteres hacen al modelo tolerante a faltas de ortografía,
+    abreviaturas y preguntas incompletas ("komo me inskribo", "califs", "biblio").
+    """
+    return FeatureUnion([
+        ("palabras", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)),
+        ("caracteres", TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), sublinear_tf=True)),
+    ])
+
 
 # ── Consultas fuera de dominio (OOD) para calibración de fallback ─────────────
 CONSULTAS_OOD = [
@@ -229,7 +234,7 @@ def validacion_cruzada(
 
     for nombre, clf in clasificadores_cv.items():
         pipeline = Pipeline([
-            ("tfidf", TfidfVectorizer(ngram_range=(1, 2))),
+            ("tfidf", crear_vectorizador()),
             ("clf", clf),
         ])
         scores = cross_val_score(pipeline, X, y, cv=skf, scoring="f1_macro")
@@ -380,6 +385,49 @@ def calibracion_ood(
     return mejor_umbral
 
 
+def entrenar_detector_ood(X_dominio: pd.Series) -> tuple[Pipeline, dict[str, float]]:
+    """Entrena un detector binario dominio UPQ (1) vs fuera de dominio (0).
+
+    El clasificador de 15 intenciones siempre elige alguna intención, aunque la
+    pregunta no tenga nada que ver con la UPQ ("carrera de caballos" → oferta
+    educativa). El detector se aplica antes y, si la consulta es ajena, se
+    responde con el fallback. Se evalúa con CV y con CONSULTAS_OOD, que no forman
+    parte de su entrenamiento.
+    """
+    print("\n" + "=" * 70)
+    print("  DETECTOR DE CONSULTAS FUERA DE DOMINIO")
+    print("=" * 70)
+    df_ood = pd.read_csv(OOD_DATA_PATH, encoding="utf-8").dropna(subset=["texto"])
+    X_ood = df_ood["texto"].astype(str).apply(limpiar_texto)
+    X_bin = pd.concat([X_dominio, X_ood], ignore_index=True)
+    y_bin = np.r_[np.ones(len(X_dominio), dtype=int), np.zeros(len(X_ood), dtype=int)]
+    print(f"Ejemplos: {len(X_dominio)} del dominio / {len(X_ood)} fuera de dominio")
+
+    def nuevo_detector() -> Pipeline:
+        return Pipeline([
+            ("tfidf", crear_vectorizador()),
+            ("clf", CalibratedClassifierCV(
+                LinearSVC(random_state=42, dual="auto", class_weight="balanced"), cv=3
+            )),
+        ])
+
+    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    f1_cv = cross_val_score(nuevo_detector(), X_bin, y_bin, cv=skf, scoring="f1_macro")
+    print(f"  F1 macro CV (5-fold): {f1_cv.mean():.4f} ± {f1_cv.std():.4f}")
+
+    detector = nuevo_detector().fit(X_bin, y_bin)
+    ood_externas = pd.Series(CONSULTAS_OOD).apply(limpiar_texto)
+    rechazo = float((detector.predict(ood_externas) == 0).mean())
+    print(f"  Rechazo de CONSULTAS_OOD (no vistas): {rechazo:.2%}")
+
+    return detector, {
+        "detector_f1_macro_cv": round(float(f1_cv.mean()), 4),
+        "detector_f1_macro_cv_std": round(float(f1_cv.std()), 4),
+        "detector_rechazo_ood_externas": round(rechazo, 4),
+        "detector_ejemplos_fuera_dominio": int(len(X_ood)),
+    }
+
+
 def main() -> None:
     """Pipeline principal de entrenamiento y evaluación."""
     print("╔══════════════════════════════════════════════════════════════════╗")
@@ -398,7 +446,7 @@ def main() -> None:
     print(f"\nPartición: {len(X_train)} train / {len(X_test)} test")
 
     # ── 3. TF-IDF (fit solo en train) ─────────────────────────────────────────
-    vectorizador = TfidfVectorizer(ngram_range=(1, 2))
+    vectorizador = crear_vectorizador()
     X_train_tfidf = vectorizador.fit_transform(X_train)
     X_test_tfidf = vectorizador.transform(X_test)
     print(f"Vocabulario TF-IDF: {X_train_tfidf.shape[1]} términos\n")
@@ -469,9 +517,13 @@ def main() -> None:
      fuera de dominio (OOD) con confianza < {umbral_calibrado:.2f}.
 """)
 
-    # ── 10. Exportación de artefactos ─────────────────────────────────────────
+    # ── 10. Detector de consultas fuera de dominio ────────────────────────────
+    detector_ood, metricas_detector = entrenar_detector_ood(X)
+
+    # ── 11. Exportación de artefactos ─────────────────────────────────────────
     joblib.dump(vectorizador, VECTORIZER_OUTPUT)
     joblib.dump(clf_ganador, MODEL_OUTPUT)
+    joblib.dump(detector_ood, DETECTOR_OUTPUT)
 
     # Merge CV results into model results
     for nombre in resultados:
@@ -488,6 +540,7 @@ def main() -> None:
         "classes": etiquetas,
         "num_classes": len(etiquetas),
         "models": resultados,
+        "detector_ood": metricas_detector,
     }
     with METRICS_OUTPUT.open("w", encoding="utf-8") as f:
         json.dump(resumen, f, ensure_ascii=False, indent=2)
