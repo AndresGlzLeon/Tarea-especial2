@@ -31,7 +31,7 @@ Conjunto de prueba: 242 preguntas (20 % estratificado). Fuente: `reports/metrics
 
 | Modelo | Accuracy (Test) | Precision Macro | Recall Macro | F1 Macro (Test) | F1 Macro CV (5-fold) | Errores (Test) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`CalibratedClassifierCV(LinearSVC)`** 🏆 | **0.8884** | **0.8907** | **0.8898** | **0.8887** | **0.8694 ± 0.0209** | **27 / 242** |
+| **`CalibratedClassifierCV(LinearSVC)`** (seleccionado) | **0.8884** | **0.8907** | **0.8898** | **0.8887** | **0.8694 ± 0.0209** | **27 / 242** |
 | `LogisticRegression` | 0.8719 | 0.8829 | 0.8721 | 0.8733 | 0.8679 ± 0.0156 | 31 / 242 |
 | `MultinomialNB` | 0.8388 | 0.8582 | 0.8376 | 0.8405 | 0.8356 ± 0.0092 | 39 / 242 |
 
@@ -84,7 +84,7 @@ chatbot-upq/
 
 Antes de instalar y ejecutar el chatbot, es necesario contar con lo siguiente:
 
-- **Python 3:** instalado en el equipo para ejecutar la aplicación y sus scripts (probado con Python 3.14; las versiones fijadas en `requirements.txt` requieren un Python reciente).
+- **Python 3.11 o superior** (recomendado 3.12). El proyecto se desarrolló con Python 3.14 y las dependencias se resuelven en 3.11, 3.12, 3.13 y 3.14. No funciona con Python 3.10, porque `scikit-learn` 1.9.x (la versión con la que se entrenaron los `.pkl`) no se publica para esa versión.
 - **Git:** necesario para clonar el repositorio.
 - **Conexión a internet:** necesaria para descargar las dependencias del proyecto durante la instalación.
 
@@ -142,6 +142,17 @@ Antes de instalar y ejecutar el chatbot, es necesario contar con lo siguiente:
    # o, sin abrir el navegador:
    jupyter nbconvert --to notebook --execute --inplace notebooks/entrenamiento_evaluacion.ipynb
    ```
+
+## Fuentes de información
+
+Las respuestas oficiales de `data/corpus_upq.csv` se redactaron a partir de información institucional pública de la Universidad Politécnica de Querétaro:
+
+- **Portal oficial de la UPQ:** [www.upq.mx](https://www.upq.mx).
+- **Sistema Integral de Información (SII):** [sistemaintegral.upq.edu.mx](https://sistemaintegral.upq.edu.mx/alumnos.php/), módulo de alumnos (pagos, calificaciones, avance reticular, convocatorias y becas, liberación de servicio social y estadías).
+- **Convocatorias vigentes de la UPQ:** admisión, becas y certificación de lengua extranjera.
+- **Reglamentos y lineamientos vigentes de la UPQ**, incluido el tabulador oficial de cuotas y servicios.
+
+Los montos, fechas y requisitos pueden cambiar cada cuatrimestre; por eso varias respuestas remiten a consultar la versión vigente en www.upq.mx o en el SII.
 
 ## Documentación
 

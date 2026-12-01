@@ -131,13 +131,20 @@ Todas las preguntas ajenas a la UPQ viven en un solo archivo, `data/fuera_domini
 
 ## 6. Flujo de Trabajo en Git y Reglas de Integración
 
-- **Protección de `main`:** Prohibido hacer `push` directo a la rama `main`. Todo cambio debe integrarse mediante Pull Request revisado por al menos otro integrante del equipo.
-- **Ramas oficiales de trabajo:**
-  - `feat/datos`: Expansión, curaduría y validación de `data/corpus_upq.csv`, `data/fuera_dominio.csv` y `src/validate_corpus.py`.
-  - `feat/modelo`: Mejoras en `src/preprocess.py`, `src/entrenamiento.py`, `notebooks/entrenamiento_evaluacion.ipynb`, artefactos en `models/` y reportes en `reports/`.
-  - `feat/interfaz`: Desarrollo en `src/inferencia.py`, `app.py`, `src/historial.py`, `requirements.txt`, `README.md` y `docs/`.
-- **Regla obligatoria antes de abrir un Pull Request:**
-  1. Ejecutar `python src/validate_corpus.py` y confirmar código de salida `0`.
-  2. Siempre que cambien `data/corpus_upq.csv`, `data/fuera_dominio.csv` o `src/preprocess.py`, re-ejecutar `python src/entrenamiento.py` y todas las celdas de `notebooks/entrenamiento_evaluacion.ipynb` (guardando salidas y gráficas), y confirmar que el notebook, `reports/metrics.json` y `README.md` muestran las mismas cifras.
-  3. Regenerar y confirmar que `models/modelo.pkl`, `models/vectorizador.pkl` y `models/detector_ood.pkl` estén actualizados y rastreados por Git (`!models/*.pkl` en `.gitignore`).
-  4. Ejecutar `python src/test_app.py` y `python src/test_casos_reales.py` (código de salida `0`), comprobar sintaxis (`python -m py_compile src/preprocess.py src/validate_corpus.py src/inferencia.py src/entrenamiento.py app.py`) y verificar que `streamlit run app.py` arranque sin errores.
+### Flujo real seguido por el equipo
+
+- **Ramas personales para el trabajo grande:** las primeras fases se desarrollaron en `origin/fernanda` (evaluación en notebook) y `origin/Marco` (corpus, entrenamiento final y pruebas), y se integraron a `main` con merges (`213ec7b`, `fd2c506`). Se creó `origin/backup_main` como respaldo de `main`.
+- **Commits directos a `main` para los cambios del cierre:** la extensión del corpus, el fallback, el historial de chats, la interfaz y la integración final se subieron directamente a `main` (no se usaron Pull Requests).
+- **Conflictos:** cuando el remoto tenía cambios nuevos, se hizo `git pull --rebase origin main` (o `git fetch` + revisión con `git diff`) antes de `push`, resolviendo los conflictos a mano y conservando el trabajo de todos.
+- **Responsables por área** (ver `docs/CRONOGRAMA.md`):
+  - Datos: `data/corpus_upq.csv`, `data/fuera_dominio.csv` y `src/validate_corpus.py`.
+  - Modelo: `src/preprocess.py`, `src/entrenamiento.py`, `notebooks/entrenamiento_evaluacion.ipynb`, `models/` y `reports/`.
+  - Interfaz y documentación: `src/inferencia.py`, `app.py`, `src/historial.py`, `requirements.txt`, `README.md` y `docs/`.
+
+### Verificación obligatoria antes de cada `push` a `main`
+
+1. Ejecutar `python src/validate_corpus.py` y confirmar código de salida `0`.
+2. Siempre que cambien `data/corpus_upq.csv`, `data/fuera_dominio.csv` o `src/preprocess.py`, re-ejecutar `python src/entrenamiento.py` y todas las celdas de `notebooks/entrenamiento_evaluacion.ipynb` (guardando salidas y gráficas), y confirmar que el notebook, `reports/metrics.json` y `README.md` muestran las mismas cifras.
+3. Regenerar y confirmar que `models/modelo.pkl`, `models/vectorizador.pkl` y `models/detector_ood.pkl` estén actualizados y rastreados por Git (`!models/*.pkl` en `.gitignore`).
+4. Ejecutar `python src/test_app.py` y `python src/test_casos_reales.py` (código de salida `0`), comprobar sintaxis (`python -m py_compile src/preprocess.py src/validate_corpus.py src/inferencia.py src/entrenamiento.py app.py`) y verificar que `streamlit run app.py` arranque sin errores.
+5. Hacer `git pull --rebase origin main` antes de `git push` y usar mensajes de commit descriptivos.

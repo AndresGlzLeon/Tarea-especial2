@@ -15,7 +15,7 @@ Planificación oficial del equipo y registro del **avance real verificado contra
 | Detector `models/detector_ood.pkl` | Clasificador binario UPQ vs. fuera de dominio — F1 macro CV 0.8876 ± 0.0153 |
 | Umbral de fallback | **0.56**, calibrado en el entrenamiento y leído por `app.py` desde `reports/metrics.json` |
 | Lógica de inferencia | `src/inferencia.py` (reglas, fallback en dos capas y respuesta oficial); `app.py` solo contiene la interfaz |
-| Pruebas | `validate_corpus.py` ✅ · `test_casos_reales.py` 60/60 ✅ · `test_app.py` ✅ (OOD independiente 54/63 = 85.7 %) |
+| Pruebas | `validate_corpus.py` OK · `test_casos_reales.py` 60/60 · `test_app.py` OK (OOD independiente 54/63 = 85.7 %) |
 
 ---
 
@@ -64,22 +64,22 @@ Planificación oficial del equipo y registro del **avance real verificado contra
 
 | # | Bloque / Área | Tarea / Entregable | Archivo / Ubicación | Realizado por (Git) | Estado |
 | :---: | :--- | :--- | :--- | :--- | :---: |
-| 1 | **A. Arquitectura y Contratos** | Crear esqueleto base, `.gitignore` (`!models/*.pkl`), `docs/CONTRATOS.md` y flujo de trabajo | `.gitignore`, `docs/` | **Andrés González** (`4a2ddc9`, `ec9b1b4`, `21c6ba6`) | ✅ `Completado` |
-| 2 | **A. Arquitectura y Contratos** | Implementar `limpiar_texto` consistente entre entrenamiento e inferencia | `src/preprocess.py` | **Andrés González** (`4a2ddc9`) | ✅ `Completado` |
-| 3 | **B. Corpus y Validación** | Implementar validador automático de calidad de datos con exit code `0`/`1` | `src/validate_corpus.py` | **Marco Trejo** (`68af775`, `3a4a378`) | ✅ `Completado` |
-| 4 | **B. Corpus y Validación** | Escalar corpus a 15 intenciones oficiales (**1206 filas**, 70–98 variantes por intención) sin nulos ni duplicados | `data/corpus_upq.csv` | **Marco Trejo** (`68af775`, `3a4a378`, `881e08e`, `08f556d`) · **Andrés González** (`57acce6`) | ✅ `Completado` |
-| 5 | **C. Modelado y Evaluación ML** | Implementar Fase 3 en notebook (split 80/20, TF-IDF en train, CV 5-fold con `Pipeline` y comparativa) | `notebooks/entrenamiento_evaluacion.ipynb` | **Fernanda López** (`2772d77`) | ✅ `Completado` |
-| 6 | **C. Modelado y Evaluación ML** | Implementar Fase 4 (análisis de errores, calibración OOD, `src/entrenamiento.py` y exportación `.pkl`/`reports/`) | `notebooks/`, `src/entrenamiento.py`, `models/`, `reports/` | **Marco Trejo** (`3a4a378`) | ✅ `Completado` |
-| 7 | **C. Modelado y Evaluación ML** | TF-IDF híbrido con `FeatureUnion` y detector fuera de dominio `detector_ood.pkl` | `src/entrenamiento.py`, `models/detector_ood.pkl`, `data/fuera_dominio.csv` | **Andrés González** (`89068d2`) | ✅ `Completado` |
-| 8 | **C. Modelado y Evaluación ML** | Alinear notebook con `src/entrenamiento.py` y re-ejecutarlo (F1 0.8887, CV 0.8694, umbral 0.56) | `notebooks/entrenamiento_evaluacion.ipynb`, `reports/metrics.json` | **Andrés González** (`35d8890`) | ✅ `Completado` |
-| 9 | **D. Interfaz Streamlit** | Desarrollar `app.py` base, corregir `SyntaxError`, pruebas rápidas y Top-3 | `app.py` | **Andrés González** (`4a2ddc9`, `92d2595`) y **Marco Trejo** (`3a4a378`) | ✅ `Completado` |
-| 10 | **D. Interfaz Streamlit** | Historial de chats en la barra lateral | `src/historial.py`, `app.py` | **Andrés González** (`d5751bb`) | ✅ `Completado` |
-| 11 | **D. Interfaz Streamlit** | Mover reglas y fallback a `src/inferencia.py` y leer el umbral por defecto (0.56) desde `reports/metrics.json` | `src/inferencia.py`, `app.py` | **Andrés González** (`35d8890`) | ✅ `Completado` |
-| 12 | **D. Interfaz Streamlit** | Baterías automatizadas de pruebas (válidas, borde `< 2 chars`, typos, OOD y casos reales) | `src/test_app.py`, `src/test_casos_reales.py` | **Marco Trejo** (`3a4a378`) · **Andrés González** (`89068d2`) · **Fernanda López** (`7587b40`) | ✅ `Completado` |
-| 13 | **D. Interfaz Streamlit** | Conjunto independiente de prueba fuera de dominio, sin traslape con el entrenamiento (filas `uso=prueba`) | `data/fuera_dominio.csv` | **Andrés González** (`35d8890`) | ✅ `Completado` |
-| 14 | **E. Integración y Documentación** | Integrar ramas `origin/fernanda` y `origin/Marco` en `main`, actualizar nombres, URL y resultados en `README.md` | `main`, `README.md`, `docs/` | **Andrés González** (`213ec7b`, `fd2c506`, `f25d4aa`, `900982a`, `16bce87`) | ✅ `Completado` |
-| 15 | **E. Integración y Documentación** | Agregar sección de requisitos previos en `README.md` y fijar `scikit-learn==1.9.1` en `requirements.txt` | `README.md`, `requirements.txt` | **Fernanda López** (`0bf75c6`) | ✅ `Completado` |
-| 16 | **E. Integración y Documentación** | `README.md` con cifras finales y `requirements.txt` con todas las versiones fijas | `README.md`, `requirements.txt` | **Andrés González** (`35d8890`) | ✅ `Completado` |
-| 17 | **F. Cierre y Entrega** | Sincronizar `main` con `origin/main`, verificar instalación y pruebas desde un clon limpio | `main` | **Andrés González** | ✅ `Completado` |
-| 18 | **F. Cierre y Entrega** | Verificar permiso de lectura en GitHub (repositorio público) y ensayar defensa presencial | GitHub | **Todos** | ✅ `Completado` |
-| 19 | **F. Cierre y Entrega** | Entregar liga en Classroom (< 1 dic, 11:00 a.m.) | Classroom | **Andrés González** / Equipo | ⏳ `Pendiente` |
+| 1 | **A. Arquitectura y Contratos** | Crear esqueleto base, `.gitignore` (`!models/*.pkl`), `docs/CONTRATOS.md` y flujo de trabajo | `.gitignore`, `docs/` | **Andrés González** (`4a2ddc9`, `ec9b1b4`, `21c6ba6`) | `Completado` |
+| 2 | **A. Arquitectura y Contratos** | Implementar `limpiar_texto` consistente entre entrenamiento e inferencia | `src/preprocess.py` | **Andrés González** (`4a2ddc9`) | `Completado` |
+| 3 | **B. Corpus y Validación** | Implementar validador automático de calidad de datos con exit code `0`/`1` | `src/validate_corpus.py` | **Marco Trejo** (`68af775`, `3a4a378`) | `Completado` |
+| 4 | **B. Corpus y Validación** | Escalar corpus a 15 intenciones oficiales (**1206 filas**, 70–98 variantes por intención) sin nulos ni duplicados | `data/corpus_upq.csv` | **Marco Trejo** (`68af775`, `3a4a378`, `881e08e`, `08f556d`) · **Andrés González** (`57acce6`) | `Completado` |
+| 5 | **C. Modelado y Evaluación ML** | Implementar Fase 3 en notebook (split 80/20, TF-IDF en train, CV 5-fold con `Pipeline` y comparativa) | `notebooks/entrenamiento_evaluacion.ipynb` | **Fernanda López** (`2772d77`) | `Completado` |
+| 6 | **C. Modelado y Evaluación ML** | Implementar Fase 4 (análisis de errores, calibración OOD, `src/entrenamiento.py` y exportación `.pkl`/`reports/`) | `notebooks/`, `src/entrenamiento.py`, `models/`, `reports/` | **Marco Trejo** (`3a4a378`) | `Completado` |
+| 7 | **C. Modelado y Evaluación ML** | TF-IDF híbrido con `FeatureUnion` y detector fuera de dominio `detector_ood.pkl` | `src/entrenamiento.py`, `models/detector_ood.pkl`, `data/fuera_dominio.csv` | **Andrés González** (`89068d2`) | `Completado` |
+| 8 | **C. Modelado y Evaluación ML** | Alinear notebook con `src/entrenamiento.py` y re-ejecutarlo (F1 0.8887, CV 0.8694, umbral 0.56) | `notebooks/entrenamiento_evaluacion.ipynb`, `reports/metrics.json` | **Andrés González** (`35d8890`) | `Completado` |
+| 9 | **D. Interfaz Streamlit** | Desarrollar `app.py` base, corregir `SyntaxError`, pruebas rápidas y Top-3 | `app.py` | **Andrés González** (`4a2ddc9`, `92d2595`) y **Marco Trejo** (`3a4a378`) | `Completado` |
+| 10 | **D. Interfaz Streamlit** | Historial de chats en la barra lateral | `src/historial.py`, `app.py` | **Andrés González** (`d5751bb`) | `Completado` |
+| 11 | **D. Interfaz Streamlit** | Mover reglas y fallback a `src/inferencia.py` y leer el umbral por defecto (0.56) desde `reports/metrics.json` | `src/inferencia.py`, `app.py` | **Andrés González** (`35d8890`) | `Completado` |
+| 12 | **D. Interfaz Streamlit** | Baterías automatizadas de pruebas (válidas, borde `< 2 chars`, typos, OOD y casos reales) | `src/test_app.py`, `src/test_casos_reales.py` | **Marco Trejo** (`3a4a378`) · **Andrés González** (`89068d2`) · **Fernanda López** (`7587b40`) | `Completado` |
+| 13 | **D. Interfaz Streamlit** | Conjunto independiente de prueba fuera de dominio, sin traslape con el entrenamiento (filas `uso=prueba`) | `data/fuera_dominio.csv` | **Andrés González** (`35d8890`) | `Completado` |
+| 14 | **E. Integración y Documentación** | Integrar ramas `origin/fernanda` y `origin/Marco` en `main`, actualizar nombres, URL y resultados en `README.md` | `main`, `README.md`, `docs/` | **Andrés González** (`213ec7b`, `fd2c506`, `f25d4aa`, `900982a`, `16bce87`) | `Completado` |
+| 15 | **E. Integración y Documentación** | Agregar sección de requisitos previos en `README.md` y fijar `scikit-learn==1.9.1` en `requirements.txt` | `README.md`, `requirements.txt` | **Fernanda López** (`0bf75c6`) | `Completado` |
+| 16 | **E. Integración y Documentación** | `README.md` con cifras finales y `requirements.txt` con todas las versiones fijas | `README.md`, `requirements.txt` | **Andrés González** (`35d8890`) | `Completado` |
+| 17 | **F. Cierre y Entrega** | Sincronizar `main` con `origin/main`, verificar instalación y pruebas desde un clon limpio | `main` | **Andrés González** | `Completado` |
+| 18 | **F. Cierre y Entrega** | Verificar permiso de lectura en GitHub (repositorio público) y ensayar defensa presencial | GitHub | **Todos** | `Completado` |
+| 19 | **F. Cierre y Entrega** | Entregar liga en Classroom (< 1 dic, 11:00 a.m.) | Classroom | **Andrés González** / Equipo | `Pendiente` |
