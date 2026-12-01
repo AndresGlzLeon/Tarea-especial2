@@ -16,6 +16,7 @@ Chatbot local para responder preguntas frecuentes de la Universidad Politécnica
 - **Preprocesamiento (`src/preprocess.py`):** `limpiar_texto` pasa a minúsculas, quita acentos y signos de puntuación, y normaliza espacios.
 - **Entrenamiento (`notebooks/entrenamiento_evaluacion.ipynb` y `src/entrenamiento.py`):** Partición estratificada 80/20 (`random_state=42`), `TfidfVectorizer(ngram_range=(1, 2))` ajustado solo en entrenamiento y validación cruzada de 5 pliegues con `Pipeline`.
 - **Interfaz (`app.py`):** Carga `models/vectorizador.pkl` y `models/modelo.pkl`, predice la intención con Top-3 y aplica un umbral calibrado de `0.46` para descartar preguntas fuera de tema.
+- **Historial de chats (`src/historial.py`):** Cada conversación se guarda automáticamente como JSON en `historial/` (ignorada por Git). Desde la barra lateral se puede iniciar un chat nuevo, reabrir conversaciones anteriores o eliminarlas.
 
 ## Resultados
 
@@ -49,6 +50,7 @@ chatbot-upq/
 ├── src/
 │   ├── __init__.py
 │   ├── entrenamiento.py
+│   ├── historial.py
 │   ├── preprocess.py
 │   ├── test_app.py
 │   └── validate_corpus.py
