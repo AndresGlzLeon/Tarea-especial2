@@ -52,6 +52,15 @@ OBLIGATORIAS: list[tuple[str, str, object]] = [
     ("C", "q camion qrobus me deja en la poli", "ubicacion_transporte"),
     ("C", "info de servicio sosial", "servicio_social"),
     ("C", "nesecito una konstancia de estudios", "servicios_escolares"),
+    # SII. Procesos del Sistema Integral de Información
+    ("SII", "¿Cómo hago la liberación de mi servicio social?", "servicio_social"),
+    ("SII", "¿Dónde checo Pagos en Proceso y Pagos Realizados?", "costos_pagos"),
+    ("SII", "Ya pagué en el banco pero no aparece liberado mi pago en el sistema", "costos_pagos"),
+    ("SII", "¿Cómo contesto la evaluación docente para poder ver mis calificaciones?", "plataforma_sistemas"),
+    ("SII", "¿Dónde veo mi avance reticular en el SII?", "plataforma_sistemas"),
+    ("SII", "¿Dónde descargo la carta de liberación de mi estadía en el SII?", "estancias_estadias"),
+    ("SII", "¿Dónde reviso el estatus y porcentaje de mi beca en el SII?", "becas"),
+    ("SII", "¿Cómo saco mi folio de aspirante en el Módulo de Admisiones del SII?", "admisiones"),
     # E. Cortesía
     ("E", "hola", "saludo"),
     ("E", "buenos días", "saludo"),
