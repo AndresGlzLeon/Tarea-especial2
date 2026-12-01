@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -203,8 +204,12 @@ def es_fuera_de_dominio(texto_limpio: str, detector) -> bool:
 
 
 @st.cache_data
-def cargar_respuestas(ruta_csv: Path) -> dict[str, str]:
-    """Construye el diccionario {intencion: respuesta_oficial} leyendo data/corpus_upq.csv."""
+def cargar_respuestas(ruta_csv: Path, mtime: float | None = None) -> dict[str, str]:
+    """Construye el diccionario {intencion: respuesta_oficial} leyendo data/corpus_upq.csv.
+
+    `mtime` (fecha de modificación del CSV) solo forma parte de la clave del caché:
+    cuando el archivo cambia, Streamlit vuelve a leerlo en lugar de servir la copia vieja.
+    """
     df = pd.read_csv(ruta_csv, encoding="utf-8")
     columnas_requeridas = {"intencion", "respuesta_oficial"}
     if not columnas_requeridas.issubset(df.columns):
@@ -352,7 +357,7 @@ def main() -> None:
         st.stop()
 
     modelo, vectorizador = cargar_artefactos(MODEL_PATH, VECTORIZER_PATH)
-    respuestas = cargar_respuestas(CORPUS_PATH)
+    respuestas = cargar_respuestas(CORPUS_PATH, os.path.getmtime(CORPUS_PATH))
 
     # Renderizar historial de mensajes
     for mensaje in st.session_state.messages:
