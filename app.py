@@ -7,6 +7,7 @@ fallback vive en `src/inferencia.py`.
 
 from __future__ import annotations
 
+import html
 import json
 import os
 from pathlib import Path
@@ -69,7 +70,9 @@ SUGERENCIAS = [
 
 st.set_page_config(
     page_title="Asistente UPQ",
+    page_icon=":material/school:",
     layout="centered",
+    initial_sidebar_state="expanded",
 )
 
 
@@ -112,6 +115,242 @@ def cargar_resumen_modelo(ruta_metricas: Path) -> dict | None:
         return None
 
 
+def aplicar_estilos() -> None:
+    """Inyecta estilos CSS minimalistas con la paleta #7EEDAF, #EDCA8B, #9100ED, #83988D y #6E6A62."""
+    st.markdown(
+        """
+        <style>
+        /* Fondo con luz sutil morado/azul oscuro emergiendo desde abajo */
+        .stApp {
+            background-color: #14121B;
+            background-image:
+                radial-gradient(
+                    ellipse 90% 48% at 50% 100%,
+                    rgba(145, 0, 237, 0.17) 0%,
+                    rgba(26, 22, 68, 0.48) 46%,
+                    transparent 78%
+                ),
+                linear-gradient(180deg, #151412 0%, #14121B 58%, #16102A 100%);
+            background-attachment: fixed;
+        }
+
+        /* Barra superior limpia y discreta */
+        [data-testid="stHeader"] {
+            background: rgba(21, 20, 18, 0.82);
+            backdrop-filter: blur(8px);
+        }
+
+        /* Barra lateral izquierda oscura y minimalista */
+        [data-testid="stSidebar"] {
+            background-color: #0E0D0C;
+            border-right: 1px solid rgba(110, 106, 98, 0.24);
+        }
+
+        /* Encabezado compacto en la barra lateral */
+        .upq-sidebar-brand {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.5rem 0.25rem 0.75rem 0.25rem;
+            margin-bottom: 0.75rem;
+            border-bottom: 1px solid rgba(110, 106, 98, 0.25);
+        }
+        .upq-sidebar-brand-title {
+            font-weight: 600;
+            font-size: 0.92rem;
+            color: #F2F1EE;
+            letter-spacing: 0.01em;
+        }
+        .upq-sidebar-brand-sub {
+            font-size: 0.68rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #83988D;
+            border: 1px solid rgba(131, 152, 141, 0.35);
+            padding: 0.1rem 0.45rem;
+            border-radius: 999px;
+        }
+
+        /* Encabezado editorial minimalista */
+        .upq-hero {
+            padding: 0.4rem 0 1.15rem 0;
+            margin-bottom: 1.35rem;
+            border-bottom: 1px solid rgba(110, 106, 98, 0.30);
+        }
+        .upq-hero-accent {
+            width: 36px;
+            height: 2px;
+            background: linear-gradient(90deg, #9100ED 0%, #7EEDAF 100%);
+            border-radius: 2px;
+            margin-bottom: 0.75rem;
+        }
+        .upq-hero-tag {
+            display: inline-block;
+            font-size: 0.70rem;
+            font-weight: 600;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: #EDCA8B;
+            margin-bottom: 0.35rem;
+        }
+        .upq-hero-title {
+            margin: 0 0 0.4rem 0;
+            font-size: 1.85rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+            color: #F2F1EE;
+        }
+        .upq-hero-desc {
+            margin: 0;
+            font-size: 0.90rem;
+            line-height: 1.55;
+            color: #9FB0A7;
+        }
+
+        /* Mensajes del chat: superficies planas con bordes sutiles */
+        [data-testid="stChatMessage"] {
+            background-color: #1A1916;
+            border: 1px solid rgba(110, 106, 98, 0.28);
+            border-radius: 12px;
+            padding: 0.9rem 1.05rem;
+            margin-bottom: 0.65rem;
+        }
+        [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+            background-color: rgba(145, 0, 237, 0.08);
+            border-color: rgba(145, 0, 237, 0.32);
+        }
+        [data-testid="stChatMessageAvatarAssistant"] {
+            background-color: #16241D;
+            color: #7EEDAF;
+            border: 1px solid rgba(126, 237, 175, 0.38);
+        }
+        [data-testid="stChatMessageAvatarUser"] {
+            background-color: #24211E;
+            color: #EDCA8B;
+            border: 1px solid rgba(110, 106, 98, 0.48);
+        }
+
+        /* Etiquetas discretas de respuesta oficial y tema */
+        .upq-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.6rem;
+        }
+        .upq-badge-oficial {
+            font-size: 0.72rem;
+            font-weight: 500;
+            color: #7EEDAF;
+            background: rgba(126, 237, 175, 0.09);
+            border: 1px solid rgba(126, 237, 175, 0.28);
+            border-radius: 999px;
+            padding: 0.14rem 0.55rem;
+        }
+        .upq-badge-tema {
+            font-size: 0.72rem;
+            font-weight: 500;
+            color: #EDCA8B;
+            background: rgba(237, 202, 139, 0.09);
+            border: 1px solid rgba(237, 202, 139, 0.28);
+            border-radius: 999px;
+            padding: 0.14rem 0.55rem;
+        }
+
+        /* Botón primario con acento #9100ED */
+        .stButton > button[kind="primary"] {
+            background-color: #9100ED;
+            border: 1px solid rgba(145, 0, 237, 0.85);
+            color: #FFFFFF;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .stButton > button[kind="primary"]:hover {
+            background-color: #A21CFF;
+            border-color: #B44DFF;
+        }
+
+        /* Botones secundarios en barra lateral */
+        [data-testid="stSidebar"] .stButton > button[kind="secondary"] {
+            background-color: transparent;
+            border: 1px solid rgba(110, 106, 98, 0.28);
+            color: #D6D5D0;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        [data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover {
+            background-color: rgba(131, 152, 141, 0.12);
+            border-color: #83988D;
+            color: #F2F1EE;
+        }
+
+        /* Expanders minimalistas */
+        [data-testid="stExpander"] {
+            background-color: rgba(255, 255, 255, 0.015);
+            border: 1px solid rgba(110, 106, 98, 0.26);
+            border-radius: 10px;
+        }
+
+        /* Sugerencias (pills) en estado vacío */
+        [data-testid="stPills"] button {
+            background-color: transparent;
+            border: 1px solid rgba(110, 106, 98, 0.48);
+            color: #E5E4DF;
+            border-radius: 999px;
+            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+        [data-testid="stPills"] button:hover {
+            background-color: rgba(126, 237, 175, 0.08);
+            border-color: #7EEDAF;
+            color: #7EEDAF;
+        }
+
+        /* Contenedor inferior transparente para dejar pasar la luz sutil */
+        [data-testid="stBottom"] {
+            background: linear-gradient(180deg, rgba(20, 14, 38, 0) 0%, rgba(18, 12, 34, 0.55) 100%);
+        }
+        [data-testid="stBottom"] > div {
+            background: transparent;
+        }
+        [data-testid="stChatInput"] {
+            background-color: rgba(24, 21, 32, 0.88);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(110, 106, 98, 0.42);
+            border-radius: 12px;
+        }
+        [data-testid="stChatInput"]:focus-within {
+            border-color: #9100ED;
+            box-shadow: 0 0 0 2px rgba(145, 0, 237, 0.24);
+        }
+
+        /* Enlaces en tono menta #7EEDAF */
+        .stMarkdown a {
+            color: #7EEDAF;
+            text-decoration-color: rgba(126, 237, 175, 0.45);
+        }
+        .stMarkdown a:hover {
+            color: #EDCA8B;
+            text-decoration-color: rgba(237, 202, 139, 0.55);
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def renderizar_encabezado() -> None:
+    """Dibuja el encabezado minimalista principal del asistente."""
+    st.markdown(
+        """
+        <div class="upq-hero">
+            <div class="upq-hero-accent"></div>
+            <span class="upq-hero-tag">Universidad Politécnica de Querétaro </span>
+            <h1 class="upq-hero-title">Asistente virtual UPQ</h1>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def nuevo_chat() -> None:
     """Empieza una conversación vacía."""
     st.session_state.chat_id = nuevo_id()
@@ -136,7 +375,14 @@ def mostrar_respuesta(mensaje: dict, modo_depuracion: bool) -> None:
     st.markdown(mensaje["content"])
     intencion = mensaje.get("intencion", "")
     if not mensaje.get("es_fallback") and intencion in TEMAS:
-        st.caption(f"Respuesta oficial · Tema: **{TEMAS[intencion]}**")
+        tema_seguro = html.escape(TEMAS[intencion])
+        st.markdown(
+            f'<div class="upq-meta-row">'
+            f'<span class="upq-badge-oficial">Respuesta oficial</span>'
+            f'<span class="upq-badge-tema">Tema: {tema_seguro}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
     if modo_depuracion:
         mostrar_depuracion(
             intencion or "desconocida",
@@ -149,7 +395,22 @@ def mostrar_respuesta(mensaje: dict, modo_depuracion: bool) -> None:
 def barra_lateral() -> tuple[float, bool]:
     """Configuración, información del modelo e historial. Devuelve (umbral, depuración)."""
     with st.sidebar:
-        st.button("Nuevo chat", use_container_width=True, on_click=nuevo_chat)
+        st.markdown(
+            """
+            <div class="upq-sidebar-brand">
+                <span class="upq-sidebar-brand-title">Asistente UPQ</span>
+                <span class="upq-sidebar-brand-sub">Local</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.button(
+            "Nuevo chat",
+            icon=":material/add:",
+            type="primary",
+            use_container_width=True,
+            on_click=nuevo_chat,
+        )
 
         st.subheader("Historial")
         chats = listar_chats(HISTORIAL_DIR)
@@ -213,14 +474,9 @@ def main() -> None:
     if "chat_id" not in st.session_state:
         nuevo_chat()
 
+    aplicar_estilos()
     umbral_confianza, modo_depuracion = barra_lateral()
-
-    st.title("Asistente virtual UPQ", anchor=False)
-    st.caption(
-        "Resuelve dudas frecuentes de la Universidad Politécnica de Querétaro con "
-        "información oficial. Funciona de forma local con clasificación supervisada "
-        "(TF-IDF + scikit-learn), sin servicios externos."
-    )
+    renderizar_encabezado()
 
     if not MODEL_PATH.exists() or not VECTORIZER_PATH.exists():
         st.warning(
