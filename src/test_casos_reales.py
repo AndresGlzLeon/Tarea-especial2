@@ -24,8 +24,10 @@ from app import (  # noqa: E402
     cargar_respuestas,
     responder_consulta,
 )
+from src.inferencia import cargar_umbral_calibrado  # noqa: E402
 
-UMBRAL = 0.46
+# Mismo umbral que usa app.py por defecto (reports/metrics.json)
+UMBRAL = cargar_umbral_calibrado()
 FB = "FALLBACK"
 
 # (categoría, consulta, esperado). "esperado" puede ser una intención, "FALLBACK"

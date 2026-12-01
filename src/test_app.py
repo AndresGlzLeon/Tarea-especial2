@@ -28,9 +28,11 @@ from app import (
     cargar_respuestas,
     responder_consulta,
 )
+from src.inferencia import cargar_umbral_calibrado
 from src.preprocess import limpiar_texto
 
-UMBRAL_CALIBRADO = 0.46
+# Mismo umbral que usa app.py por defecto (reports/metrics.json)
+UMBRAL_CALIBRADO = cargar_umbral_calibrado()
 MODEL_PATH = BASE_DIR / "models" / "modelo.pkl"
 VECTORIZER_PATH = BASE_DIR / "models" / "vectorizador.pkl"
 CORPUS_PATH = BASE_DIR / "data" / "corpus_upq.csv"

@@ -1,5 +1,15 @@
-"""
-Xd
+"""Pipeline de entrenamiento y evaluación del chatbot FAQ de la UPQ.
+
+Uso:  python src/entrenamiento.py
+
+Pasos: carga y limpieza del corpus → partición estratificada 80/20 → TF-IDF híbrido
+(palabras + caracteres) ajustado solo en train → comparación de 3 clasificadores
+(LogisticRegression, LinearSVC calibrado, MultinomialNB) con F1 macro, matrices de
+confusión y validación cruzada 5-fold → análisis de errores → calibración del umbral
+de fallback → detector de consultas fuera de dominio → exportación de artefactos.
+
+El notebook `notebooks/entrenamiento_evaluacion.ipynb` importa estas mismas
+funciones, por lo que ambos producen exactamente los mismos modelos y métricas.
 """
 
 from __future__ import annotations
@@ -9,8 +19,6 @@ import sys
 from pathlib import Path
 
 import joblib
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -64,6 +72,25 @@ def crear_vectorizador() -> FeatureUnion:
         ("palabras", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)),
         ("caracteres", TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), sublinear_tf=True)),
     ])
+
+
+def crear_clasificadores() -> dict:
+    """Los 3 clasificadores supervisados que se comparan (instancias nuevas)."""
+    return {
+        "logistic_regression": LogisticRegression(max_iter=1000, random_state=42),
+        "linear_svc_calibrated": CalibratedClassifierCV(
+            LinearSVC(random_state=42, dual="auto"), cv=3
+        ),
+        "multinomial_nb": MultinomialNB(),
+    }
+
+
+def _mostrar_o_cerrar(fig, mostrar: bool) -> None:
+    """En el notebook (`mostrar=True`) deja la figura visible; en el script la cierra."""
+    if mostrar:
+        plt.show()
+    else:
+        plt.close(fig)
 
 
 # ── Consultas fuera de dominio (OOD) para calibración de fallback ─────────────
@@ -129,15 +156,10 @@ def entrenar_y_evaluar(
     y_train,
     y_test,
     etiquetas: list[str],
+    mostrar: bool = False,
 ) -> tuple[dict, dict]:
     """Entrena 3 clasificadores, evalúa y genera matrices de confusión."""
-    clasificadores = {
-        "logistic_regression": LogisticRegression(max_iter=1000, random_state=42),
-        "linear_svc_calibrated": CalibratedClassifierCV(
-            LinearSVC(random_state=42, dual="auto"), cv=3
-        ),
-        "multinomial_nb": MultinomialNB(),
-    }
+    clasificadores = crear_clasificadores()
 
     resultados: dict = {}
     modelos_entrenados: dict = {}
@@ -206,7 +228,7 @@ def entrenar_y_evaluar(
 
     plt.tight_layout()
     fig.savefig(REPORTS_DIR / "confusion_matrices_comparativa.png", dpi=150)
-    plt.close(fig)
+    _mostrar_o_cerrar(fig, mostrar)
 
     return resultados, modelos_entrenados
 
@@ -217,14 +239,7 @@ def validacion_cruzada(
 ) -> dict[str, dict[str, float]]:
     """Validación cruzada 5-fold con Pipeline para evitar data leakage."""
     skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-
-    clasificadores_cv = {
-        "logistic_regression": LogisticRegression(max_iter=1000, random_state=42),
-        "linear_svc_calibrated": CalibratedClassifierCV(
-            LinearSVC(random_state=42, dual="auto"), cv=3
-        ),
-        "multinomial_nb": MultinomialNB(),
-    }
+    clasificadores_cv = crear_clasificadores()
 
     resultados_cv: dict[str, dict[str, float]] = {}
 
@@ -303,6 +318,7 @@ def calibracion_ood(
     X_test: pd.Series,
     y_test: pd.Series,
     X_test_tfidf,
+    mostrar: bool = False,
 ) -> float:
     """Calibra el umbral de fallback comparando confianzas de preguntas válidas vs OOD."""
     # Confianzas de preguntas válidas (test set)
@@ -379,7 +395,7 @@ def calibracion_ood(
     plt.tight_layout()
     ruta_ood = REPORTS_DIR / "calibracion_ood.png"
     fig.savefig(ruta_ood, dpi=150)
-    plt.close(fig)
+    _mostrar_o_cerrar(fig, mostrar)
     print(f"  Gráfica guardada en: {ruta_ood}")
 
     return mejor_umbral
@@ -428,6 +444,78 @@ def entrenar_detector_ood(X_dominio: pd.Series) -> tuple[Pipeline, dict[str, flo
     }
 
 
+def tabla_comparativa(resultados: dict, resultados_cv: dict) -> pd.DataFrame:
+    """Tabla de métricas test + CV de los 3 modelos, ordenada por F1 macro en test."""
+    return pd.DataFrame([
+        {
+            "modelo": nombre,
+            "accuracy": datos["accuracy"],
+            "precision_macro": datos["precision_macro"],
+            "recall_macro": datos["recall_macro"],
+            "f1_macro_test": datos["f1_macro"],
+            "f1_macro_cv": resultados_cv[nombre]["f1_macro_cv_mean"],
+            "f1_cv_std": resultados_cv[nombre]["f1_macro_cv_std"],
+            "errores": datos["errores_test"],
+        }
+        for nombre, datos in resultados.items()
+    ]).sort_values(by="f1_macro_test", ascending=False)
+
+
+def exportar_artefactos(
+    *,
+    vectorizador,
+    modelo,
+    detector,
+    modelo_ganador: str,
+    tabla: pd.DataFrame,
+    resultados: dict,
+    resultados_cv: dict,
+    umbral_calibrado: float,
+    metricas_detector: dict,
+    df: pd.DataFrame,
+    X_train: pd.Series,
+    X_test: pd.Series,
+    etiquetas: list[str],
+) -> dict:
+    """Guarda los .pkl que usa app.py y el resumen de métricas en reports/metrics.json."""
+    joblib.dump(vectorizador, VECTORIZER_OUTPUT)
+    joblib.dump(modelo, MODEL_OUTPUT)
+    joblib.dump(detector, DETECTOR_OUTPUT)
+
+    # Combinar métricas de test con las de validación cruzada
+    for nombre in resultados:
+        resultados[nombre].update(resultados_cv.get(nombre, {}))
+
+    fila_ganador = tabla.set_index("modelo").loc[modelo_ganador]
+    resumen = {
+        "winner": modelo_ganador,
+        "winner_f1_macro_test": float(fila_ganador["f1_macro_test"]),
+        "winner_f1_macro_cv": float(fila_ganador["f1_macro_cv"]),
+        "umbral_fallback_calibrado": round(umbral_calibrado, 2),
+        "dataset_size": int(len(df)),
+        "train_size": int(len(X_train)),
+        "test_size": int(len(X_test)),
+        "classes": etiquetas,
+        "num_classes": len(etiquetas),
+        "models": resultados,
+        "detector_ood": metricas_detector,
+    }
+    with METRICS_OUTPUT.open("w", encoding="utf-8") as f:
+        json.dump(resumen, f, ensure_ascii=False, indent=2)
+
+    print("\n" + "=" * 70)
+    print("  ARTEFACTOS EXPORTADOS")
+    print("=" * 70)
+    print(f"  Vectorizador: {VECTORIZER_OUTPUT.relative_to(BASE_DIR)}")
+    print(f"  Modelo ganador: {MODEL_OUTPUT.relative_to(BASE_DIR)}")
+    print(f"  Detector OOD: {DETECTOR_OUTPUT.relative_to(BASE_DIR)}")
+    print(f"  Métricas: {METRICS_OUTPUT.relative_to(BASE_DIR)}")
+    print(f"  Matrices de confusión: reports/confusion_matrix_*.png")
+    print(f"  Calibración OOD: reports/calibracion_ood.png")
+    print("=" * 70)
+    return resumen
+
+
 def main() -> None:
     """Pipeline principal de entrenamiento y evaluación."""
     print("╔══════════════════════════════════════════════════════════════════╗")
@@ -463,20 +551,7 @@ def main() -> None:
     print("\n" + "=" * 70)
     print("  TABLA COMPARATIVA FINAL")
     print("=" * 70)
-    tabla = pd.DataFrame([
-        {
-            "modelo": nombre,
-            "accuracy": datos["accuracy"],
-            "precision_macro": datos["precision_macro"],
-            "recall_macro": datos["recall_macro"],
-            "f1_macro_test": datos["f1_macro"],
-            "f1_macro_cv": resultados_cv[nombre]["f1_macro_cv_mean"],
-            "f1_cv_std": resultados_cv[nombre]["f1_macro_cv_std"],
-            "errores": datos["errores_test"],
-        }
-        for nombre, datos in resultados.items()
-    ]).sort_values(by="f1_macro_test", ascending=False)
-
+    tabla = tabla_comparativa(resultados, resultados_cv)
     print(tabla.to_string(index=False))
 
     # Selección del modelo ganador
@@ -521,39 +596,21 @@ def main() -> None:
     detector_ood, metricas_detector = entrenar_detector_ood(X)
 
     # ── 11. Exportación de artefactos ─────────────────────────────────────────
-    joblib.dump(vectorizador, VECTORIZER_OUTPUT)
-    joblib.dump(clf_ganador, MODEL_OUTPUT)
-    joblib.dump(detector_ood, DETECTOR_OUTPUT)
-
-    # Merge CV results into model results
-    for nombre in resultados:
-        resultados[nombre].update(resultados_cv.get(nombre, {}))
-
-    resumen = {
-        "winner": modelo_ganador,
-        "winner_f1_macro_test": mejor_f1,
-        "winner_f1_macro_cv": mejor_f1_cv,
-        "umbral_fallback_calibrado": round(umbral_calibrado, 2),
-        "dataset_size": int(len(df)),
-        "train_size": int(len(X_train)),
-        "test_size": int(len(X_test)),
-        "classes": etiquetas,
-        "num_classes": len(etiquetas),
-        "models": resultados,
-        "detector_ood": metricas_detector,
-    }
-    with METRICS_OUTPUT.open("w", encoding="utf-8") as f:
-        json.dump(resumen, f, ensure_ascii=False, indent=2)
-
-    print("\n" + "=" * 70)
-    print("  ARTEFACTOS EXPORTADOS")
-    print("=" * 70)
-    print(f"  Vectorizador: {VECTORIZER_OUTPUT}")
-    print(f"  Modelo ganador: {MODEL_OUTPUT}")
-    print(f"  Métricas: {METRICS_OUTPUT}")
-    print(f"  Matrices de confusión: {REPORTS_DIR}/confusion_matrix_*.png")
-    print(f"  Calibración OOD: {REPORTS_DIR}/calibracion_ood.png")
-    print("=" * 70)
+    exportar_artefactos(
+        vectorizador=vectorizador,
+        modelo=clf_ganador,
+        detector=detector_ood,
+        modelo_ganador=modelo_ganador,
+        tabla=tabla,
+        resultados=resultados,
+        resultados_cv=resultados_cv,
+        umbral_calibrado=umbral_calibrado,
+        metricas_detector=metricas_detector,
+        df=df,
+        X_train=X_train,
+        X_test=X_test,
+        etiquetas=etiquetas,
+    )
     print("✨ Pipeline de entrenamiento completado exitosamente.")
 
 
@@ -571,6 +628,7 @@ def main_solo_detector() -> None:
 
 
 if __name__ == "__main__":
+    plt.switch_backend("Agg")  # sin ventanas: las figuras solo se guardan en reports/
     if "--solo-detector" in sys.argv[1:]:
         main_solo_detector()
     else:
