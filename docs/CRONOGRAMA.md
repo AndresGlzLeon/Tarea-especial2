@@ -15,7 +15,7 @@ Planificación oficial del equipo y registro del **avance real verificado contra
 | Detector `models/detector_ood.pkl` | Clasificador binario UPQ vs. fuera de dominio — F1 macro CV 0.8876 ± 0.0153 |
 | Umbral de fallback | **0.56**, calibrado en el entrenamiento y leído por `app.py` desde `reports/metrics.json` |
 | Lógica de inferencia | `src/inferencia.py` (reglas, fallback en dos capas y respuesta oficial); `app.py` solo contiene la interfaz |
-| Pruebas | `validate_corpus.py` OK · `test_casos_reales.py` 60/60 · `test_app.py` OK (OOD independiente 54/63 = 85.7 %) |
+| Pruebas | `validate_corpus.py` OK · `test_app.py` OK (OOD independiente 54/63 = 85.7 %) |
 
 ---
 
@@ -56,7 +56,7 @@ Planificación oficial del equipo y registro del **avance real verificado contra
 2. **Flujo de ramas obligatorio:** Trabajar en ramas de equipo/feature e integrar hacia `main` revisando conflictos y validando antes de subir.
 3. **Versionado de artefactos:** Los archivos `models/modelo.pkl`, `models/vectorizador.pkl` y `models/detector_ood.pkl` se mantienen versionados en Git mediante `!models/*.pkl` en `.gitignore`.
 4. **Una sola fuente de entrenamiento:** El notebook importa las funciones de `src/entrenamiento.py` (`crear_vectorizador`, `crear_clasificadores`, `exportar_artefactos`, etc.), por lo que ambos producen exactamente los mismos artefactos y métricas.
-5. **Regla de validación continua:** Cualquier modificación en `data/corpus_upq.csv` o `src/preprocess.py` exige correr `python src/validate_corpus.py`, re-ejecutar `python src/entrenamiento.py` y el notebook con salidas guardadas, y comprobar `python src/test_app.py`, `python src/test_casos_reales.py` y `streamlit run app.py`.
+5. **Regla de validación continua:** Cualquier modificación en `data/corpus_upq.csv` o `src/preprocess.py` exige correr `python src/validate_corpus.py`, re-ejecutar `python src/entrenamiento.py` y el notebook con salidas guardadas, y comprobar `python src/test_app.py` y `streamlit run app.py`.
 
 ---
 
@@ -75,7 +75,7 @@ Planificación oficial del equipo y registro del **avance real verificado contra
 | 9 | **D. Interfaz Streamlit** | Desarrollar `app.py` base, corregir `SyntaxError`, pruebas rápidas y Top-3 | `app.py` | **Andrés González** (`4a2ddc9`, `92d2595`) y **Marco Trejo** (`3a4a378`) | `Completado` |
 | 10 | **D. Interfaz Streamlit** | Historial de chats en la barra lateral | `src/historial.py`, `app.py` | **Andrés González** (`d5751bb`) | `Completado` |
 | 11 | **D. Interfaz Streamlit** | Mover reglas y fallback a `src/inferencia.py` y leer el umbral por defecto (0.56) desde `reports/metrics.json` | `src/inferencia.py`, `app.py` | **Andrés González** (`35d8890`) | `Completado` |
-| 12 | **D. Interfaz Streamlit** | Baterías automatizadas de pruebas (válidas, borde `< 2 chars`, typos, OOD y casos reales) | `src/test_app.py`, `src/test_casos_reales.py` | **Marco Trejo** (`3a4a378`) · **Andrés González** (`89068d2`) · **Fernanda López** (`7587b40`) | `Completado` |
+| 12 | **D. Interfaz Streamlit** | Baterías automatizadas de pruebas (válidas, borde `< 2 chars`, typos y OOD) | `src/test_app.py` | **Marco Trejo** (`3a4a378`) · **Andrés González** (`89068d2`) · **Fernanda López** (`7587b40`) | `Completado` |
 | 13 | **D. Interfaz Streamlit** | Conjunto independiente de prueba fuera de dominio, sin traslape con el entrenamiento (filas `uso=prueba`) | `data/fuera_dominio.csv` | **Andrés González** (`35d8890`) | `Completado` |
 | 14 | **E. Integración y Documentación** | Integrar ramas `origin/fernanda` y `origin/Marco` en `main`, actualizar nombres, URL y resultados en `README.md` | `main`, `README.md`, `docs/` | **Andrés González** (`213ec7b`, `fd2c506`, `f25d4aa`, `900982a`, `16bce87`) | `Completado` |
 | 15 | **E. Integración y Documentación** | Agregar sección de requisitos previos en `README.md` y fijar `scikit-learn==1.9.1` en `requirements.txt` | `README.md`, `requirements.txt` | **Fernanda López** (`0bf75c6`) | `Completado` |

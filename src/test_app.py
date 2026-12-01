@@ -23,12 +23,11 @@ import pandas as pd
 
 from app import (
     DETECTOR_PATH,
-    TERMINOS_DOMINIO,
     cargar_artefactos,
     cargar_respuestas,
     responder_consulta,
 )
-from src.inferencia import cargar_umbral_calibrado
+from src.inferencia import TERMINOS_DOMINIO, cargar_umbral_calibrado
 from src.preprocess import limpiar_texto
 
 # Mismo umbral que usa app.py por defecto (reports/metrics.json)

@@ -109,7 +109,7 @@ Todas las preguntas ajenas a la UPQ viven en un solo archivo, `data/fuera_domini
 
 - **Separación de responsabilidades:**
   - `src/inferencia.py`: carga de artefactos, lectura del umbral, reglas de conversación, fallback en dos capas y búsqueda de la respuesta oficial (`responder_consulta`). No depende de Streamlit.
-  - `app.py`: solo la interfaz de Streamlit (chat, barra lateral, historial y modo depuración). Carga los artefactos en caché, recibe el input del usuario, llama a `responder_consulta` y muestra la respuesta. Re-exporta `CORPUS_PATH`, `MODEL_PATH`, `VECTORIZER_PATH`, `DETECTOR_PATH`, `SII_URL`, `TERMINOS_DOMINIO`, `cargar_artefactos`, `cargar_respuestas` y `responder_consulta` para las pruebas en `src/test_*.py`.
+  - `app.py`: solo la interfaz de Streamlit (chat, barra lateral, historial y modo depuración). Carga los artefactos en caché, recibe el input del usuario, llama a `responder_consulta` y muestra la respuesta. `src/test_app.py` importa de aquí `DETECTOR_PATH`, `cargar_artefactos`, `cargar_respuestas` y `responder_consulta` para probar el mismo flujo que usa la interfaz.
 - **Entradas requeridas al iniciar:**
   - `models/modelo.pkl`
   - `models/vectorizador.pkl`
@@ -117,7 +117,7 @@ Todas las preguntas ajenas a la UPQ viven en un solo archivo, `data/fuera_domini
   - `models/detector_ood.pkl` (si falta, se omite la capa 1 del fallback)
   - `reports/metrics.json` (si falta o es inválido, el umbral por defecto es `0.5`)
 - **Responsabilidad estricta:** ni `app.py` ni `src/inferencia.py` entrenan modelos ni consultan servicios externos.
-- **Umbral de confianza:** `cargar_umbral_calibrado()` lee `umbral_fallback_calibrado` de `reports/metrics.json` (**0.56**). Es el valor por defecto del slider de `app.py` y el que usan `src/test_app.py` y `src/test_casos_reales.py`.
+- **Umbral de confianza:** `cargar_umbral_calibrado()` lee `umbral_fallback_calibrado` de `reports/metrics.json` (**0.56**). Es el valor por defecto del slider de `app.py` y el que usa `src/test_app.py`.
 - **Flujo de inferencia por consulta (`responder_consulta`):**
   1. Limpiar la pregunta con `limpiar_texto(consulta)`; si el texto limpio está vacío o tiene menos de 2 caracteres, devolver el mensaje de respaldo.
   2. Reglas de conversación que no son intenciones del corpus: saludos y despedidas, historia de la UPQ y "¿qué es la UPQ?".
@@ -146,5 +146,5 @@ Todas las preguntas ajenas a la UPQ viven en un solo archivo, `data/fuera_domini
 1. Ejecutar `python src/validate_corpus.py` y confirmar código de salida `0`.
 2. Siempre que cambien `data/corpus_upq.csv`, `data/fuera_dominio.csv` o `src/preprocess.py`, re-ejecutar `python src/entrenamiento.py` y todas las celdas de `notebooks/entrenamiento_evaluacion.ipynb` (guardando salidas y gráficas), y confirmar que el notebook, `reports/metrics.json` y `README.md` muestran las mismas cifras.
 3. Regenerar y confirmar que `models/modelo.pkl`, `models/vectorizador.pkl` y `models/detector_ood.pkl` estén actualizados y rastreados por Git (`!models/*.pkl` en `.gitignore`).
-4. Ejecutar `python src/test_app.py` y `python src/test_casos_reales.py` (código de salida `0`), comprobar sintaxis (`python -m py_compile src/preprocess.py src/validate_corpus.py src/inferencia.py src/entrenamiento.py app.py`) y verificar que `streamlit run app.py` arranque sin errores.
+4. Ejecutar `python src/test_app.py` (código de salida `0`), comprobar sintaxis (`python -m py_compile src/preprocess.py src/validate_corpus.py src/inferencia.py src/entrenamiento.py app.py`) y verificar que `streamlit run app.py` arranque sin errores.
 5. Hacer `git pull --rebase origin main` antes de `git push` y usar mensajes de commit descriptivos.

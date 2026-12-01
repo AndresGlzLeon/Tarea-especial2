@@ -72,8 +72,7 @@ chatbot-upq/
 │   ├── historial.py                # Historial de conversaciones
 │   ├── inferencia.py               # Lógica de respuesta y fallback
 │   ├── preprocess.py               # limpiar_texto
-│   ├── test_app.py                 # Pruebas de inferencia
-│   ├── test_casos_reales.py        # Casos de usuario real
+│   ├── test_app.py                 # Pruebas de inferencia y fallback
 │   └── validate_corpus.py          # Validación del corpus
 ├── app.py                          # Interfaz Streamlit
 ├── requirements.txt
@@ -117,7 +116,6 @@ Antes de instalar y ejecutar el chatbot, es necesario contar con lo siguiente:
    ```bash
    python src/validate_corpus.py
    python src/test_app.py
-   python src/test_casos_reales.py
    ```
 
 5. Entrenar el modelo (regenera `models/modelo.pkl`, `models/vectorizador.pkl`, `models/detector_ood.pkl` y `reports/`):

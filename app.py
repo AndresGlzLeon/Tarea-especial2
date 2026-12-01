@@ -22,12 +22,10 @@ from src.historial import (
     listar_chats,
     nuevo_id,
 )
-from src.inferencia import (  # noqa: F401  (re-exportados para src/test_*.py)
+from src.inferencia import (
     CORPUS_PATH,
     DETECTOR_PATH,
     MODEL_PATH,
-    SII_URL,
-    TERMINOS_DOMINIO,
     VECTORIZER_PATH,
     cargar_umbral_calibrado,
     responder_consulta,
