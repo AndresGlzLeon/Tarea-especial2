@@ -1,15 +1,20 @@
-"""Interfaz conversacional en Streamlit para el chatbot FAQ de la UPQ."""
+"""Interfaz conversacional en Streamlit para el chatbot FAQ de la UPQ.
+
+Este archivo solo contiene la interfaz: carga los artefactos entrenados, recibe la
+consulta del usuario y muestra la respuesta. La lógica de clasificación, reglas y
+fallback vive en `src/inferencia.py`.
+"""
 
 from __future__ import annotations
 
-import re
+import html
+import json
+import os
 from pathlib import Path
 
-import joblib
-import numpy as np
-import pandas as pd
 import streamlit as st
 
+from src import inferencia
 from src.historial import (
     cargar_chat,
     eliminar_chat,
@@ -17,304 +22,467 @@ from src.historial import (
     listar_chats,
     nuevo_id,
 )
-from src.preprocess import limpiar_texto
+from src.inferencia import (  # noqa: F401  (re-exportados para src/test_*.py)
+    CORPUS_PATH,
+    DETECTOR_PATH,
+    MODEL_PATH,
+    SII_URL,
+    TERMINOS_DOMINIO,
+    VECTORIZER_PATH,
+    cargar_umbral_calibrado,
+    responder_consulta,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 HISTORIAL_DIR = BASE_DIR / "historial"
-MODEL_PATH = BASE_DIR / "models" / "modelo.pkl"
-VECTORIZER_PATH = BASE_DIR / "models" / "vectorizador.pkl"
-CORPUS_PATH = BASE_DIR / "data" / "corpus_upq.csv"
-DETECTOR_PATH = BASE_DIR / "models" / "detector_ood.pkl"
 
-FALLBACK_MESSAGE = (
-    "Lo siento, no estoy seguro de haber entendido tu consulta sobre la UPQ. "
-    "Por favor intenta reformular tu pregunta o verificar palabras clave. "
-    "Puedo orientarte en temas como: admisiones, oferta educativa e ingenierías, "
-    "costos y pagos (colegiaturas), becas, servicios escolares (constancias, kárdex), "
-    "calendario y horarios, estancias y estadías, servicio social, titulación, "
-    "cursos de idiomas (inglés), transporte y ubicación del campus, actividades "
-    "culturales y deportivas, biblioteca y laboratorios, plataforma del SII o "
-    "directorio de contacto institucional."
-)
+# Umbral de fallback calibrado en el entrenamiento (reports/metrics.json).
+UMBRAL_CALIBRADO = cargar_umbral_calibrado()
 
-SALUDO_MESSAGE = (
-    "¡Hola! Soy el asistente virtual de la Universidad Politécnica de Querétaro. "
-    "Puedo ayudarte con dudas sobre: admisiones, oferta educativa e ingenierías, "
-    "costos y pagos (colegiaturas), becas, servicios escolares (constancias, kárdex), "
-    "calendario y horarios, estancias y estadías, servicio social, titulación, "
-    "cursos de idiomas (inglés), transporte y ubicación del campus, actividades "
-    "culturales y deportivas, biblioteca y laboratorios, plataforma del SII o "
-    "directorio de contacto institucional. ¿En qué te puedo ayudar?"
-)
-
-DESPEDIDA_MESSAGE = (
-    "¡Con gusto! Si tienes otra duda sobre la UPQ, aquí estaré para ayudarte."
-)
-
-# Un mensaje es de cortesía solo si TODAS sus palabras (ya normalizadas con
-# limpiar_texto) están en estos conjuntos y además contiene al menos una palabra
-# "núcleo". Así "que dias" o "como esta" no se confunden con un saludo.
-NUCLEO_SALUDO = {
-    "hola", "holi", "ola", "hey", "hi", "hello", "saludos", "buenas", "buenos",
-    "buen", "tal", "onda",
-}
-NUCLEO_DESPEDIDA = {
-    "gracias", "adios", "bye", "hasta", "vemos", "ok", "okay", "vale",
-    "perfecto", "excelente",
-}
-PALABRAS_RELLENO = {
-    "dia", "dias", "tardes", "noches", "que", "como", "estas", "muchas", "mil",
-    "muy", "amable", "luego", "pronto", "nos", "por", "tu", "su", "la", "el",
-    "toda", "todo", "ayuda", "informacion", "info", "atencion",
-}
-PALABRAS_CORTESIA = NUCLEO_SALUDO | NUCLEO_DESPEDIDA | PALABRAS_RELLENO
-
-
-HISTORIA_MESSAGE = (
-    "La Universidad Politécnica de Querétaro (UPQ) se fundó oficialmente mediante "
-    "decreto publicado el 25 de octubre de 2005 en el diario oficial \"La Sombra de "
-    "Arteaga\". Sin embargo, inició sus actividades académicas el 30 de enero de 2006, "
-    "con una matrícula inicial de 270 alumnos y tres ingenierías: Sistemas "
-    "Computacionales, Mecatrónica y Procesos de Manufactura Avanzada."
-)
-
-# Palabras que indican historia/fundación; siempre se exige además que se
-# mencione a la institución (evita responder "¿Cuándo se fundó la UNAM?").
-# No se incluyen "creo" (choca con el verbo creer tras quitar acentos) ni "anos"
-# (choca con "¿cuántos años dura la carrera?"); esos casos se cubren con frases.
-PALABRAS_HISTORIA = {
-    "fundo", "fundada", "fundado", "fundacion", "fundaron", "fundador",
-    "fundadores", "aniversario", "historia", "creada", "creado", "creacion",
-    "inauguro", "inaugurada", "inaugurado", "nacio", "surgio", "antiguedad",
-}
-FRASES_HISTORIA = re.compile(r"\b(se creo|fue creada|cuantos anos tiene|que edad tiene)\b")
-PALABRAS_INSTITUCION = {"upq", "universidad", "politecnica", "escuela", "uni"}
-
-GENERAL_MESSAGE = (
-    "La Universidad Politécnica de Querétaro (UPQ) es una universidad pública ubicada "
-    "en el municipio de El Marqués, Querétaro. Inició actividades en 2006 y ofrece "
-    "programas con modelo por competencias: ingenierías (Mecatrónica, Manufactura "
-    "Avanzada, Tecnología Automotriz, Tecnologías de la Información e Innovación "
-    "Digital, y Datos e Inteligencia Artificial), licenciaturas (Administración, y "
-    "Comercio Internacional y Aduanas) y posgrados. Sus carreras tienen salida "
-    "intermedia como Técnico Superior Universitario (TSU) y se cursan por "
-    "cuatrimestres, con estancias y estadías en empresas. ¿Quieres saber algo más, "
-    "como admisiones, costos o becas?"
-)
-
-# "¿Qué es la UPQ?" y variantes: tras quitar estas palabras de relleno solo deben
-# quedar nombres de la institución, y debe aparecer un disparador. Así "¿qué es la
-# estadía en la UPQ?" sigue yendo al clasificador.
-DISPARADORES_GENERAL = {
-    "es", "hablame", "cuentame", "dime", "explicame", "informacion", "general",
-    "dedica", "conoces",
-}
-RELLENO_GENERAL = DISPARADORES_GENERAL | {
-    "que", "la", "el", "un", "una", "de", "del", "sobre", "acerca", "me", "a", "se",
-    "quiero", "saber", "queretaro", "mas", "algo", "tu", "en",
+# Nombre legible de cada intención, para mostrar el tema de la respuesta oficial.
+TEMAS = {
+    "admisiones": "Admisiones",
+    "oferta_educativa": "Oferta educativa",
+    "costos_pagos": "Costos y pagos",
+    "becas": "Becas",
+    "servicios_escolares": "Servicios escolares",
+    "calendario_horarios": "Calendario y horarios",
+    "estancias_estadias": "Estancias y estadías",
+    "servicio_social": "Servicio social",
+    "titulacion": "Titulación",
+    "idiomas_ingles": "Idiomas (inglés)",
+    "ubicacion_transporte": "Ubicación y transporte",
+    "actividades_extracurriculares": "Actividades extracurriculares",
+    "biblioteca_instalaciones": "Biblioteca e instalaciones",
+    "plataforma_sistemas": "Plataforma SII",
+    "contacto_directorio": "Contacto y directorio",
 }
 
-SII_URL = "https://sistemaintegral.upq.edu.mx/alumnos.php/"
-
-
-def enlazar_sii(texto: str) -> str:
-    """Convierte la mención del SII en un enlace Markdown al portal de alumnos."""
-    if "sistemaintegral.upq.edu.mx" in texto:
-        return texto.replace(
-            "sistemaintegral.upq.edu.mx", f"[sistemaintegral.upq.edu.mx]({SII_URL})", 1
-        )
-    return re.sub(r"\bSII\b", f"[SII]({SII_URL})", texto, count=1)
-
-
-def es_pregunta_historia(texto_limpio: str) -> bool:
-    """Detecta preguntas sobre la fundación o historia de la UPQ."""
-    tokens = set(texto_limpio.split())
-    if not tokens & PALABRAS_INSTITUCION:
-        return False
-    return bool(tokens & PALABRAS_HISTORIA) or bool(FRASES_HISTORIA.search(texto_limpio))
-
-
-def es_pregunta_general(texto_limpio: str) -> bool:
-    """Detecta preguntas generales del tipo "¿Qué es la UPQ?"."""
-    tokens = set(texto_limpio.split())
-    if not tokens & PALABRAS_INSTITUCION or not tokens & DISPARADORES_GENERAL:
-        return False
-    return tokens - RELLENO_GENERAL <= PALABRAS_INSTITUCION
-
-
-def detectar_cortesia(texto_limpio: str) -> str | None:
-    """Devuelve 'saludo' o 'despedida' si el mensaje es solo de cortesía, si no None."""
-    tokens = set(texto_limpio.split())
-    if not tokens or not tokens <= PALABRAS_CORTESIA:
-        return None
-    if tokens & NUCLEO_DESPEDIDA:
-        return "despedida"
-    if tokens & NUCLEO_SALUDO:
-        return "saludo"
-    return None
-
-
+# Preguntas de ejemplo que se ofrecen cuando el chat está vacío.
+SUGERENCIAS = [
+    "¿Qué carreras ofrece la UPQ?",
+    "¿Cuánto cuesta la colegiatura?",
+    "¿Cómo solicito una beca?",
+    "¿Cómo llego a la universidad?",
+    "¿Cuándo empiezan las clases?",
+    "¿Cómo recupero mi contraseña del SII?",
+]
 
 st.set_page_config(
-    page_title="Chatbot",
+    page_title="Asistente UPQ",
+    page_icon="🎓",
     layout="centered",
+    initial_sidebar_state="expanded",
 )
 
 
 @st.cache_resource
 def cargar_artefactos(ruta_modelo: Path, ruta_vectorizador: Path):
-    """Carga el clasificador entrenado y el vectorizador TF-IDF."""
-    modelo = joblib.load(ruta_modelo)
-    vectorizador = joblib.load(ruta_vectorizador)
-    return modelo, vectorizador
+    """Carga el clasificador entrenado y el vectorizador TF-IDF (en caché)."""
+    return inferencia.cargar_artefactos(ruta_modelo, ruta_vectorizador)
 
 
 @st.cache_resource
 def cargar_detector(ruta_detector: Path):
-    """Carga el detector de consultas fuera de dominio (None si no existe)."""
-    return joblib.load(ruta_detector) if ruta_detector.exists() else None
-
-
-# Prefijos de términos que solo tienen sentido en el contexto universitario. Si la
-# consulta contiene alguno, nunca se descarta como fuera de dominio aunque el
-# detector dude (p. ej. "como pido una beca"). Palabras ambiguas como "carrera",
-# "costo", "horario" o "examen" NO van aquí: "carrera de caballos" debe rechazarse.
-TERMINOS_DOMINIO = re.compile(
-    r"\b(upq|politecnica|universidad|uni|beca|kardex|colegiatura|cuatri|estadia|"
-    r"estancia|practica|servicio social|titul|sii|inscri|reinscri|admision|aspirante|"
-    r"ficha|ingenieria|licenciatura|tsu|maestria|carreras|constancia|credencial|"
-    r"control escolar|moodle|classroom|qrobus|calificacion|califs|materia|alumno|"
-    r"egel|ceneval|idioma|ingles|biblioteca|laboratorio|cardenales|vinculacion|"
-    r"baja temporal|nuevo ingreso|plan de estudio)"
-)
-UMBRAL_FUERA_DOMINIO = 0.5
-
-
-def es_fuera_de_dominio(texto_limpio: str, detector) -> bool:
-    """True si la consulta no trata sobre la UPQ.
-
-    Combina un léxico de términos universitarios (que siempre acepta) con el
-    detector binario entrenado en src/entrenamiento.py.
-    """
-    if detector is None or TERMINOS_DOMINIO.search(texto_limpio):
-        return False
-    prob_fuera = float(detector.predict_proba([texto_limpio])[0][list(detector.classes_).index(0)])
-    return prob_fuera >= UMBRAL_FUERA_DOMINIO
+    """Carga el detector de consultas fuera de dominio (en caché)."""
+    return inferencia.cargar_detector(ruta_detector)
 
 
 @st.cache_data
-def cargar_respuestas(ruta_csv: Path) -> dict[str, str]:
-    """Construye el diccionario {intencion: respuesta_oficial} leyendo data/corpus_upq.csv."""
-    df = pd.read_csv(ruta_csv, encoding="utf-8")
-    columnas_requeridas = {"intencion", "respuesta_oficial"}
-    if not columnas_requeridas.issubset(df.columns):
-        raise ValueError(
-            "El archivo data/corpus_upq.csv debe contener las columnas 'intencion' y 'respuesta_oficial'."
-        )
-    df_unico = df.dropna(subset=["intencion", "respuesta_oficial"]).drop_duplicates(
-        subset=["intencion"]
-    )
-    respuestas = dict(
-        zip(
-            df_unico["intencion"].astype(str),
-            df_unico["respuesta_oficial"].astype(str).map(enlazar_sii),
-        )
-    )
-    respuestas["_fallback"] = FALLBACK_MESSAGE
-    return respuestas
+def cargar_respuestas(ruta_csv: Path, mtime: float | None = None) -> dict[str, str]:
+    """Diccionario {intencion: respuesta_oficial} leído de data/corpus_upq.csv.
 
-
-def responder_consulta(
-    consulta: str,
-    modelo,
-    vectorizador,
-    respuestas: dict[str, str],
-    umbral: float,
-    detector=None,
-) -> tuple[str, str, float, bool, list[tuple[str, float]]]:
-    """Clasifica la consulta y devuelve:
-    (respuesta, intencion_ganadora, confianza, es_fallback, top3_candidatas)
+    `mtime` (fecha de modificación del CSV) solo forma parte de la clave del caché:
+    cuando el archivo cambia, Streamlit vuelve a leerlo en lugar de servir la copia vieja.
     """
-    texto_limpio = limpiar_texto(consulta)
-    fallback = respuestas.get("_fallback", FALLBACK_MESSAGE)
-
-    # Contrato técnico: longitud mínima de 2 caracteres en el texto limpio
-    if not texto_limpio or len(texto_limpio) < 2:
-        return fallback, "ninguna", 0.0, True, []
-
-    # Saludos y agradecimientos se atienden con una regla antes del clasificador
-    cortesia = detectar_cortesia(texto_limpio)
-    if cortesia == "saludo":
-        return SALUDO_MESSAGE, "saludo", 1.0, False, []
-    if cortesia == "despedida":
-        return DESPEDIDA_MESSAGE, "despedida", 1.0, False, []
-    if es_pregunta_historia(texto_limpio):
-        return HISTORIA_MESSAGE, "historia", 1.0, False, []
-    if es_pregunta_general(texto_limpio):
-        return GENERAL_MESSAGE, "informacion_general", 1.0, False, []
-
-    if detector is None:
-        detector = cargar_detector(DETECTOR_PATH)
-    if es_fuera_de_dominio(texto_limpio, detector):
-        return fallback, "fuera_de_dominio", 0.0, True, []
-
-    X_vectorizado = vectorizador.transform([texto_limpio])
-    probabilidades = modelo.predict_proba(X_vectorizado)[0]
-
-    # Ordenar probabilidades de mayor a menor para extraer Top-3
-    indices_ordenados = np.argsort(probabilidades)[::-1]
-    indice_max = int(indices_ordenados[0])
-    confianza = float(probabilidades[indice_max])
-    intencion = str(modelo.classes_[indice_max])
-
-    top3 = [
-        (str(modelo.classes_[i]), float(probabilidades[i]))
-        for i in indices_ordenados[:3]
-    ]
-
-    # Criterio de fallback por umbral de confianza calibrado
-    if confianza < umbral:
-        return fallback, intencion, confianza, True, top3
-
-    respuesta = respuestas.get(intencion, fallback)
-    return respuesta, intencion, confianza, False, top3
+    return inferencia.cargar_respuestas(ruta_csv)
 
 
-def main() -> None:
-    st.title("Chatbot", anchor=False)
-    st.caption(
-        "Asistente local inteligente de la Universidad Politécnica de Querétaro. "
-        "Clasificación supervisada con TF-IDF y Machine Learning local."
+@st.cache_data
+def cargar_resumen_modelo(ruta_metricas: Path) -> dict | None:
+    """Datos del modelo entrenado para la barra lateral (None si falta metrics.json)."""
+    try:
+        with ruta_metricas.open(encoding="utf-8") as f:
+            metricas = json.load(f)
+        return {
+            "modelo": metricas["winner"],
+            "f1_test": metricas["winner_f1_macro_test"],
+            "f1_cv": metricas["winner_f1_macro_cv"],
+            "preguntas": metricas["dataset_size"],
+            "intenciones": metricas["num_classes"],
+        }
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def aplicar_estilos() -> None:
+    """Inyecta estilos CSS minimalistas con paleta oscura e iluminación animada inferior."""
+    st.markdown(
+        """
+        <style>
+        /* Animaciones suaves para la iluminación ambiental inferior */
+        @keyframes upqGlowPrimary {
+            0% {
+                transform: translate3d(-9%, 10px, 0) scale(1);
+                opacity: 0.62;
+            }
+            50% {
+                transform: translate3d(6%, -14px, 0) scale(1.07);
+                opacity: 0.88;
+            }
+            100% {
+                transform: translate3d(10%, 4px, 0) scale(0.98);
+                opacity: 0.66;
+            }
+        }
+        @keyframes upqGlowSecondary {
+            0% {
+                transform: translate3d(10%, 4px, 0) scale(1);
+                opacity: 0.42;
+            }
+            50% {
+                transform: translate3d(-10%, -14px, 0) scale(1.09);
+                opacity: 0.68;
+            }
+            100% {
+                transform: translate3d(-3%, 8px, 0) scale(0.97);
+                opacity: 0.46;
+            }
+        }
+
+        /* Lienzo principal minimalista oscuro con iluminación móvil en la parte inferior */
+        .stApp {
+            background-color: #100F13;
+            overflow-x: hidden;
+        }
+        .stApp::before,
+        .stApp::after {
+            content: "";
+            position: fixed;
+            pointer-events: none;
+            z-index: 0;
+            will-change: transform, opacity;
+        }
+        .stApp::before {
+            bottom: -70px;
+            left: -15%;
+            width: 130%;
+            height: 480px;
+            filter: blur(68px);
+            background: radial-gradient(
+                ellipse 68% 62% at 50% 78%,
+                rgba(145, 0, 237, 0.72) 0%,
+                rgba(24, 21, 68, 0.78) 46%,
+                transparent 76%
+            );
+            animation: upqGlowPrimary 13s ease-in-out infinite alternate;
+        }
+        .stApp::after {
+            bottom: -90px;
+            left: 5%;
+            width: 110%;
+            height: 400px;
+            filter: blur(78px);
+            background: radial-gradient(
+                ellipse 56% 54% at 62% 76%,
+                rgba(126, 237, 175, 0.22) 0%,
+                rgba(145, 0, 237, 0.48) 42%,
+                transparent 74%
+            );
+            animation: upqGlowSecondary 18s ease-in-out infinite alternate;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .stApp::before,
+            .stApp::after {
+                animation: none;
+            }
+        }
+
+        [data-testid="stAppViewContainer"],
+        [data-testid="stMain"] {
+            background: transparent !important;
+        }
+        [data-testid="stMain"] {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Barra superior minimalista */
+        [data-testid="stHeader"] {
+            background: rgba(16, 15, 19, 0.72);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Barra lateral izquierda oscura y limpia */
+        [data-testid="stSidebar"] {
+            background-color: #0C0C0E;
+            border-right: 1px solid rgba(110, 106, 98, 0.26);
+            z-index: 2;
+        }
+
+        /* Marca minimalista en la barra lateral */
+        .upq-sidebar-brand {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.25rem 0.1rem 0.85rem 0.1rem;
+        }
+        .upq-sidebar-brand-title {
+            font-weight: 700;
+            font-size: 0.96rem;
+            color: #F3F4F6;
+            letter-spacing: -0.01em;
+        }
+        .upq-sidebar-brand-sub {
+            font-size: 0.66rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #83988D;
+            border: 1px solid rgba(131, 152, 141, 0.35);
+            padding: 0.14rem 0.52rem;
+            border-radius: 999px;
+        }
+
+        /* Encabezado minimalista sin recuadro */
+        .upq-header {
+            padding: 0.35rem 0 1.05rem 0;
+            margin-bottom: 1.25rem;
+            border-bottom: 1px solid rgba(110, 106, 98, 0.28);
+        }
+        .upq-header-accent {
+            width: 34px;
+            height: 2.5px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #7EEDAF 0%, #9100ED 100%);
+            margin-bottom: 0.85rem;
+        }
+        .upq-header-eyebrow {
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #EDCA8B;
+            margin: 0 0 0.45rem 0;
+        }
+        .upq-header-title {
+            margin: 0;
+            font-size: 2.25rem;
+            font-weight: 700;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            color: #F5F5F7;
+        }
+
+        /* Tarjetas de mensajes en el chat */
+        [data-testid="stChatMessage"] {
+            background-color: rgba(24, 24, 26, 0.74);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(110, 106, 98, 0.34);
+            border-radius: 12px;
+            padding: 1rem 1.15rem;
+            margin-bottom: 0.75rem;
+        }
+        [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+            background-color: rgba(145, 0, 237, 0.08);
+            border-color: rgba(145, 0, 237, 0.28);
+        }
+        [data-testid="stChatMessageAvatarAssistant"] {
+            background-color: rgba(126, 237, 175, 0.10);
+            border: 1px solid rgba(126, 237, 175, 0.38);
+            color: #7EEDAF;
+            border-radius: 8px;
+        }
+        [data-testid="stChatMessageAvatarUser"] {
+            background-color: rgba(237, 202, 139, 0.10);
+            border: 1px solid rgba(237, 202, 139, 0.32);
+            color: #EDCA8B;
+            border-radius: 8px;
+        }
+
+        /* Etiquetas sutiles de respuesta oficial y tema */
+        .upq-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-top: 0.65rem;
+        }
+        .upq-badge-oficial {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #7EEDAF;
+            background: rgba(126, 237, 175, 0.10);
+            border: 1px solid rgba(126, 237, 175, 0.28);
+            border-radius: 999px;
+            padding: 0.14rem 0.6rem;
+        }
+        .upq-badge-tema {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #EDCA8B;
+            background: rgba(237, 202, 139, 0.10);
+            border: 1px solid rgba(237, 202, 139, 0.28);
+            border-radius: 999px;
+            padding: 0.14rem 0.6rem;
+        }
+
+        /* Botón primario en #9100ED */
+        .stButton > button[kind="primary"] {
+            background-color: #9100ED;
+            border: 1px solid rgba(145, 0, 237, 0.85);
+            color: #FFFFFF;
+            border-radius: 8px;
+            font-weight: 600;
+            box-shadow: 0 4px 16px rgba(145, 0, 237, 0.32);
+            transition: filter 0.15s ease, box-shadow 0.15s ease;
+        }
+        .stButton > button[kind="primary"]:hover {
+            filter: brightness(1.10);
+            box-shadow: 0 6px 22px rgba(145, 0, 237, 0.46);
+        }
+
+        /* Botones secundarios en barra lateral */
+        [data-testid="stSidebar"] .stButton > button[kind="secondary"] {
+            background-color: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(110, 106, 98, 0.38);
+            color: #E5E7EB;
+            border-radius: 8px;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        [data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover {
+            background-color: rgba(145, 0, 237, 0.14);
+            border-color: rgba(145, 0, 237, 0.55);
+            color: #FFFFFF;
+        }
+
+        /* Expanders de configuración e info */
+        [data-testid="stExpander"] {
+            background-color: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(110, 106, 98, 0.35);
+            border-radius: 10px;
+        }
+
+        /* Sugerencias (pills) minimalistas */
+        [data-testid="stPills"] button {
+            background-color: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(110, 106, 98, 0.45);
+            color: #E4E4E7;
+            border-radius: 999px;
+            transition: all 0.15s ease;
+        }
+        [data-testid="stPills"] button:hover {
+            background-color: rgba(145, 0, 237, 0.16);
+            border-color: #9100ED;
+            color: #FFFFFF;
+        }
+
+        /* Contenedor inferior transparente para dejar ver la iluminación animada */
+        [data-testid="stBottom"],
+        [data-testid="stBottom"] > div {
+            background: transparent !important;
+        }
+        [data-testid="stChatInput"] {
+            background-color: rgba(24, 24, 26, 0.84);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(110, 106, 98, 0.45);
+            border-radius: 12px;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.40);
+        }
+        [data-testid="stChatInput"]:focus-within {
+            border-color: #9100ED;
+            box-shadow: 0 0 0 2px rgba(145, 0, 237, 0.25);
+        }
+
+        /* Enlaces en menta suave */
+        .stMarkdown a {
+            color: #7EEDAF;
+            text-decoration-color: rgba(126, 237, 175, 0.45);
+        }
+        .stMarkdown a:hover {
+            color: #A7F3CB;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
     )
 
-    with st.sidebar:
-        st.header("Configuración")
-        umbral_confianza = st.slider(
-            "Umbral de confianza (Fallback)",
-            min_value=0.0,
-            max_value=1.0,
-            value=0.46,
-            step=0.01,
-            help="Valor óptimo calibrado en la Fase 4 (0.46). Consultas con confianza máxima menor activarán el mensaje de respaldo.",
+
+def renderizar_encabezado() -> None:
+    """Dibuja el encabezado minimalista del asistente."""
+    st.markdown(
+        """
+        <div class="upq-header">
+            <div class="upq-header-accent"></div>
+            <p class="upq-header-eyebrow">Universidad Politécnica de Querétaro</p>
+            <h1 class="upq-header-title">Asistente virtual UPQ</h1>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def nuevo_chat() -> None:
+    """Empieza una conversación vacía."""
+    st.session_state.chat_id = nuevo_id()
+    st.session_state.messages = []
+
+
+def mostrar_depuracion(intencion: str, confianza: float, es_fallback: bool, top3) -> None:
+    """Muestra la intención predicha, la confianza y el Top-3 bajo una respuesta."""
+    estado = " (FALLBACK ACTIVADO)" if es_fallback else " (RESPUESTA OFICIAL)"
+    st.caption(
+        f"**Intención:** `{intencion}`{estado} | **Confianza:** **{confianza * 100:.1f}%**"
+    )
+    if top3:
+        detalles_top3 = " • ".join(
+            [f"`{clase}`: **{prob * 100:.1f}%**" for clase, prob in top3]
         )
-        modo_depuracion = st.toggle(
-            "Modo depuración (Top-3)",
-            value=False,
-            help="Muestra las 3 intenciones con mayor probabilidad y el porcentaje de confianza en cada consulta.",
+        st.caption(f"**Top-3 candidatas:** {detalles_top3}")
+
+
+def mostrar_respuesta(mensaje: dict, modo_depuracion: bool) -> None:
+    """Dibuja una respuesta del asistente con su tema y, si aplica, la depuración."""
+    st.markdown(mensaje["content"])
+    intencion = mensaje.get("intencion", "")
+    if not mensaje.get("es_fallback") and intencion in TEMAS:
+        tema_seguro = html.escape(TEMAS[intencion])
+        st.markdown(
+            f'<div class="upq-meta-row">'
+            f'<span class="upq-badge-oficial">Respuesta oficial</span>'
+            f'<span class="upq-badge-tema">Tema: {tema_seguro}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    if modo_depuracion:
+        mostrar_depuracion(
+            intencion or "desconocida",
+            mensaje.get("confianza", 0.0),
+            mensaje.get("es_fallback", False),
+            mensaje.get("top3", []),
         )
 
-    if "chat_id" not in st.session_state:
-        st.session_state.chat_id = nuevo_id()
-        st.session_state.messages = []
 
+def barra_lateral() -> tuple[float, bool]:
+    """Configuración, información del modelo e historial. Devuelve (umbral, depuración)."""
     with st.sidebar:
-        st.divider()
-        st.header("Historial")
-        if st.button("➕ Nuevo chat", use_container_width=True):
-            st.session_state.chat_id = nuevo_id()
-            st.session_state.messages = []
-            st.rerun()
+        st.markdown(
+            """
+            <div class="upq-sidebar-brand">
+                <span class="upq-sidebar-brand-title">Asistente UPQ</span>
+                <span class="upq-sidebar-brand-sub">LOCAL</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.button(
+            "Nuevo chat",
+            icon=":material/add:",
+            type="primary",
+            use_container_width=True,
+            on_click=nuevo_chat,
+        )
 
+        st.subheader("Historial")
         chats = listar_chats(HISTORIAL_DIR)
         if not chats:
             st.caption("Aún no hay conversaciones guardadas.")
@@ -331,17 +499,59 @@ def main() -> None:
                 st.session_state.chat_id = chat["id"]
                 st.session_state.messages = cargar_chat(HISTORIAL_DIR, chat["id"])
                 st.rerun()
-            if col_borrar.button("🗑", key=f"borrar_{chat['id']}", help="Eliminar chat"):
+            if col_borrar.button("", icon=":material/delete:", key=f"borrar_{chat['id']}", help="Eliminar chat"):
                 eliminar_chat(HISTORIAL_DIR, chat["id"])
                 if activo:
-                    st.session_state.chat_id = nuevo_id()
-                    st.session_state.messages = []
+                    nuevo_chat()
                 st.rerun()
+
+        st.divider()
+        with st.expander("Configuración"):
+            umbral = st.slider(
+                "Umbral de confianza (fallback)",
+                min_value=0.0,
+                max_value=1.0,
+                value=UMBRAL_CALIBRADO,
+                step=0.01,
+                help=(
+                    f"Valor óptimo calibrado en el entrenamiento: {UMBRAL_CALIBRADO:.2f} "
+                    "(reports/metrics.json). Consultas con confianza máxima menor "
+                    "activarán el mensaje de respaldo."
+                ),
+            )
+            depuracion = st.toggle(
+                "Modo depuración (Top-3)",
+                value=False,
+                help="Muestra las 3 intenciones con mayor probabilidad y el porcentaje de confianza en cada consulta.",
+            )
+
+        resumen = cargar_resumen_modelo(inferencia.METRICS_PATH)
+        if resumen:
+            with st.expander("Acerca del modelo"):
+                st.markdown(
+                    f"- **Clasificador:** `{resumen['modelo']}`\n"
+                    "- **Vectorización:** TF-IDF (palabras + caracteres)\n"
+                    f"- **Corpus:** {resumen['preguntas']} preguntas, "
+                    f"{resumen['intenciones']} intenciones\n"
+                    f"- **F1 macro:** {resumen['f1_test']:.4f} (test) · "
+                    f"{resumen['f1_cv']:.4f} (CV 5-fold)\n"
+                    f"- **Umbral calibrado:** {UMBRAL_CALIBRADO:.2f}"
+                )
+    return umbral, depuracion
+
+
+def main() -> None:
+    if "chat_id" not in st.session_state:
+        nuevo_chat()
+
+    aplicar_estilos()
+    umbral_confianza, modo_depuracion = barra_lateral()
+    renderizar_encabezado()
 
     if not MODEL_PATH.exists() or not VECTORIZER_PATH.exists():
         st.warning(
             "Aún no existen los artefactos entrenados (`models/modelo.pkl` y `models/vectorizador.pkl`). "
-            "Ejecuta el script de entrenamiento para generarlos."
+            "Ejecuta `python src/entrenamiento.py` para generarlos."
         )
         st.stop()
 
@@ -352,67 +562,57 @@ def main() -> None:
         st.stop()
 
     modelo, vectorizador = cargar_artefactos(MODEL_PATH, VECTORIZER_PATH)
-    respuestas = cargar_respuestas(CORPUS_PATH)
+    respuestas = cargar_respuestas(CORPUS_PATH, os.path.getmtime(CORPUS_PATH))
+    detector = cargar_detector(DETECTOR_PATH)
 
-    # Renderizar historial de mensajes
+    # Chat vacío: bienvenida y preguntas de ejemplo
+    sugerencia = None
+    if not st.session_state.messages:
+        with st.chat_message("assistant"):
+            st.markdown(
+                "¡Hola! Soy el asistente virtual de la UPQ. Pregúntame sobre admisiones, "
+                "carreras, costos, becas, trámites escolares, estadías, titulación y más. "
+                "Puedes empezar con una de estas preguntas:"
+            )
+            sugerencia = st.pills(
+                "Preguntas de ejemplo",
+                SUGERENCIAS,
+                label_visibility="collapsed",
+                key=f"sugerencias_{st.session_state.chat_id}",
+            )
+
+    # Historial de la conversación actual
     for mensaje in st.session_state.messages:
         with st.chat_message(mensaje["role"]):
-            st.markdown(mensaje["content"])
-            if modo_depuracion and mensaje["role"] == "assistant":
-                intencion = mensaje.get("intencion", "desconocida")
-                confianza = mensaje.get("confianza", 0.0)
-                estado = " (FALLBACK ACTIVADO)" if mensaje.get("es_fallback") else " (RESPUESTA OFICIAL)"
-                top3 = mensaje.get("top3", [])
+            if mensaje["role"] == "assistant":
+                mostrar_respuesta(mensaje, modo_depuracion)
+            else:
+                st.markdown(mensaje["content"])
 
-                st.caption(
-                    f"**Intención:** `{intencion}`{estado} | **Confianza:** **{confianza * 100:.1f}%**"
-                )
-                if top3:
-                    detalles_top3 = " • ".join(
-                        [f"`{clase}`: **{prob * 100:.1f}%**" for clase, prob in top3]
-                    )
-                    st.caption(f"**Top-3 candidatas:** {detalles_top3}")
+    prompt = st.chat_input("Escribe tu pregunta sobre la UPQ...") or sugerencia
+    if not prompt:
+        return
 
-    prompt = st.chat_input("Escribe tu pregunta sobre la UPQ...")
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
 
-    if prompt:
-        st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
-            st.markdown(prompt)
+    respuesta, intencion, confianza, es_fallback, top3 = responder_consulta(
+        prompt, modelo, vectorizador, respuestas, umbral_confianza, detector
+    )
+    mensaje = {
+        "role": "assistant",
+        "content": respuesta,
+        "intencion": intencion,
+        "confianza": confianza,
+        "es_fallback": es_fallback,
+        "top3": top3,
+    }
+    st.session_state.messages.append(mensaje)
+    guardar_chat(HISTORIAL_DIR, st.session_state.chat_id, st.session_state.messages)
 
-        respuesta, intencion, confianza, es_fallback, top3 = responder_consulta(
-            prompt, modelo, vectorizador, respuestas, umbral_confianza
-        )
-
-        st.session_state.messages.append(
-            {
-                "role": "assistant",
-                "content": respuesta,
-                "intencion": intencion,
-                "confianza": confianza,
-                "es_fallback": es_fallback,
-                "top3": top3,
-            }
-        )
-        es_chat_nuevo = len(st.session_state.messages) == 2
-        guardar_chat(HISTORIAL_DIR, st.session_state.chat_id, st.session_state.messages)
-        with st.chat_message("assistant"):
-            st.markdown(respuesta)
-            if modo_depuracion:
-                estado = " (FALLBACK ACTIVADO)" if es_fallback else " (RESPUESTA OFICIAL)"
-                st.caption(
-                    f"**Intención:** `{intencion}`{estado} | **Confianza:** **{confianza * 100:.1f}%**"
-                )
-                if top3:
-                    detalles_top3 = " • ".join(
-                        [f"`{clase}`: **{prob * 100:.1f}%**" for clase, prob in top3]
-                    )
-                    st.caption(f"**Top-3 candidatas:** {detalles_top3}")
-
-        # El sidebar ya se dibujó antes de guardar: recargar para que el chat
-        # recién creado aparezca en el historial.
-        if es_chat_nuevo:
-            st.rerun()
+    # Recargar para que el chat aparezca en el historial y desaparezcan las sugerencias
+    st.rerun()
 
 
 if __name__ == "__main__":
