@@ -1,3 +1,12 @@
 [client]
 # Oculta el botón "Deploy" y las opciones de desarrollador del menú superior
 toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#9100ED"
+backgroundColor = "#100F13"
+secondaryBackgroundColor = "#0C0C0E"
+textColor = "#F3F4F6"
+font = "sans serif"
+
