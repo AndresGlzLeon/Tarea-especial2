@@ -16,12 +16,54 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from app import cargar_artefactos, cargar_respuestas, responder_consulta
+from collections import defaultdict
+
+import joblib
+import pandas as pd
+
+from app import (
+    DETECTOR_PATH,
+    TERMINOS_DOMINIO,
+    cargar_artefactos,
+    cargar_respuestas,
+    responder_consulta,
+)
+from src.preprocess import limpiar_texto
 
 UMBRAL_CALIBRADO = 0.46
 MODEL_PATH = BASE_DIR / "models" / "modelo.pkl"
 VECTORIZER_PATH = BASE_DIR / "models" / "vectorizador.pkl"
 CORPUS_PATH = BASE_DIR / "data" / "corpus_upq.csv"
+# Conjunto independiente de prueba OOD (no se usa para entrenar el detector)
+PRUEBAS_OOD_PATH = BASE_DIR / "data" / "pruebas_ood.csv"
+# Conjunto de entrenamiento del detector OOD (solo para verificar que no se mezclen)
+ENTRENAMIENTO_OOD_PATH = BASE_DIR / "data" / "fuera_dominio.csv"
+
+
+def cargar_detector_prueba():
+    """Carga el detector OOD. Con --detector RUTA se evalúa otro archivo .pkl
+    (p. ej. el detector anterior) para comparar antes/después con el mismo conjunto."""
+    ruta = DETECTOR_PATH
+    if "--detector" in sys.argv:
+        ruta = Path(sys.argv[sys.argv.index("--detector") + 1])
+    print(f"  Detector OOD evaluado: {ruta}")
+    return joblib.load(ruta)
+
+
+def cargar_pruebas_ood() -> list[tuple[str, str]]:
+    """Lee data/pruebas_ood.csv (columnas categoria, texto) y verifica que ninguna
+    pregunta de prueba aparezca en el entrenamiento del detector tras limpiar_texto()."""
+    df = pd.read_csv(PRUEBAS_OOD_PATH, encoding="utf-8").dropna(subset=["categoria", "texto"])
+    entrenamiento = set(
+        pd.read_csv(ENTRENAMIENTO_OOD_PATH, encoding="utf-8")["texto"].astype(str).map(limpiar_texto)
+    )
+    contaminadas = [t for t in df["texto"].astype(str) if limpiar_texto(t) in entrenamiento]
+    if contaminadas:
+        raise AssertionError(
+            "Preguntas de prueba presentes en data/fuera_dominio.csv (contaminación): "
+            + "; ".join(contaminadas)
+        )
+    return list(zip(df["categoria"].astype(str), df["texto"].astype(str)))
 
 
 def ejecutar_pruebas() -> bool:
@@ -119,7 +161,10 @@ def ejecutar_pruebas() -> bool:
 
     # ── PRUEBA 4: Consultas fuera de dominio (OOD) ────────────────────────────
     print("4. EVALUACIÓN DE CONSULTAS FUERA DE DOMINIO (OOD):")
-    consultas_ood = [
+    print(f"  Conjunto independiente: {PRUEBAS_OOD_PATH}")
+    detector = cargar_detector_prueba()
+    # Las 8 consultas originales de esta prueba se conservan como una categoría más.
+    consultas_ood = [("Originales test_app", c) for c in [
         "¿Cómo preparar tacos de bistec con salsa verde?",
         "¿Quién ganó el mundial de fútbol en Catar 2022?",
         "Quiero comprar boletos para un concierto de rock",
@@ -128,21 +173,39 @@ def ejecutar_pruebas() -> bool:
         "Pronóstico del clima para el fin de semana en Querétaro",
         "¿Cuánto cuesta un boleto de avión a Madrid?",
         "Consejos para cambiar la llanta ponchada de un coche",
-    ]
+    ]] + cargar_pruebas_ood()
 
-    aciertos_ood = 0
-    for consulta in consultas_ood:
+    por_categoria: dict[str, list[int]] = defaultdict(lambda: [0, 0])  # [rechazadas, total]
+    aceptadas_por_error = []
+    for categoria, consulta in consultas_ood:
         resp, intencion, conf, es_fb, top3 = responder_consulta(
-            consulta, modelo, vectorizador, respuestas, UMBRAL_CALIBRADO
+            consulta, modelo, vectorizador, respuestas, UMBRAL_CALIBRADO, detector
         )
-        pasa = es_fb
-        icono = "✓" if pasa else "⚠️"
-        print(f"  {icono} [{conf:5.1%}] {consulta:52s} → Fallback: {es_fb} (Asignada: {intencion})")
-        if pasa:
-            aciertos_ood += 1
+        por_categoria[categoria][1] += 1
+        if es_fb:
+            por_categoria[categoria][0] += 1
+        else:
+            termino = TERMINOS_DOMINIO.search(limpiar_texto(consulta))
+            motivo = f"léxico '{termino.group(0)}'" if termino else "detector/regla"
+            aceptadas_por_error.append((categoria, consulta, intencion, conf, motivo))
 
-    tasa_ood = (aciertos_ood / len(consultas_ood)) * 100
-    print(f"  Resultado rechazo OOD: {aciertos_ood}/{len(consultas_ood)} ({tasa_ood:.1f}%)\n")
+    aciertos_ood = sum(r for r, _ in por_categoria.values())
+    total_ood = len(consultas_ood)
+    tasa_ood = (aciertos_ood / total_ood) * 100
+
+    print(f"\n  {'Categoría':32s} {'Rechazadas':>10s} {'Total':>6s} {'% rechazo':>10s}")
+    for categoria, (rechazadas, total) in por_categoria.items():
+        print(f"  {categoria:32s} {rechazadas:>10d} {total:>6d} {rechazadas / total:>10.1%}")
+
+    print(f"\n  Total evaluadas:            {total_ood}")
+    print(f"  Rechazos correctos:         {aciertos_ood}")
+    print(f"  Aceptadas incorrectamente:  {len(aceptadas_por_error)}")
+    print(f"  Porcentaje de rechazo:      {tasa_ood:.1f}%")
+    if aceptadas_por_error:
+        print("\n  Preguntas OOD aceptadas por error:")
+        for categoria, consulta, intencion, conf, motivo in aceptadas_por_error:
+            print(f"  ⚠️ [{categoria}] \"{consulta}\" → {intencion} ({conf:.1%}) | pasó por: {motivo}")
+    print(f"\n  Resultado rechazo OOD: {aciertos_ood}/{total_ood} ({tasa_ood:.1f}%)\n")
 
     # ── RESUMEN FINAL ─────────────────────────────────────────────────────────
     print("=" * 75)
@@ -151,7 +214,7 @@ def ejecutar_pruebas() -> bool:
     print(f"  1. Consultas válidas:            {aciertos_validas}/{len(consultas_validas)} ({tasa_validas:.1f}%)")
     print(f"  2. Casos de borde (< 2 chars):   {aciertos_borde}/{len(casos_borde)} (100.0%)")
     print(f"  3. Robustez ante ruido/typos:    {aciertos_ruido}/{len(consultas_ruido)}")
-    print(f"  4. Rechazo de OOD:               {aciertos_ood}/{len(consultas_ood)} ({tasa_ood:.1f}%)")
+    print(f"  4. Rechazo de OOD:               {aciertos_ood}/{total_ood} ({tasa_ood:.1f}%)")
     print("=" * 75)
 
     return (aciertos_validas == len(consultas_validas)) and (aciertos_borde == len(casos_borde)) and (tasa_ood >= 75.0)

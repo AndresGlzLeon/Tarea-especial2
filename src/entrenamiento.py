@@ -557,5 +557,21 @@ def main() -> None:
     print("✨ Pipeline de entrenamiento completado exitosamente.")
 
 
+def main_solo_detector() -> None:
+    """Reentrena únicamente el detector OOD.
+
+    No toca vectorizador.pkl, modelo.pkl ni metrics.json, de modo que el
+    clasificador de las 15 intenciones queda intacto.
+    """
+    _, X, _ = cargar_y_preprocesar(DATA_PATH)
+    detector_ood, metricas_detector = entrenar_detector_ood(X)
+    joblib.dump(detector_ood, DETECTOR_OUTPUT)
+    print(f"\n  Métricas del detector: {metricas_detector}")
+    print(f"  Detector exportado en: {DETECTOR_OUTPUT}")
+
+
 if __name__ == "__main__":
-    main()
+    if "--solo-detector" in sys.argv[1:]:
+        main_solo_detector()
+    else:
+        main()
