@@ -1,11 +1,11 @@
 {
   "winner": "linear_svc_calibrated",
-  "winner_f1_macro_test": 0.8649,
-  "winner_f1_macro_cv": 0.8651,
-  "umbral_fallback_calibrado": 0.51,
-  "dataset_size": 1053,
-  "train_size": 842,
-  "test_size": 211,
+  "winner_f1_macro_test": 0.8734,
+  "winner_f1_macro_cv": 0.8644,
+  "umbral_fallback_calibrado": 0.57,
+  "dataset_size": 1149,
+  "train_size": 919,
+  "test_size": 230,
   "classes": [
     "actividades_extracurriculares",
     "admisiones",
@@ -26,141 +26,18 @@
   "num_classes": 15,
   "models": {
     "logistic_regression": {
-      "accuracy": 0.8436,
-      "precision_macro": 0.8466,
-      "recall_macro": 0.8429,
-      "f1_macro": 0.84,
-      "errores_test": 33,
-      "total_test": 211,
+      "accuracy": 0.8696,
+      "precision_macro": 0.8725,
+      "recall_macro": 0.8659,
+      "f1_macro": 0.8662,
+      "errores_test": 30,
+      "total_test": 230,
       "confusion_matrix_path": "reports/confusion_matrix_logistic_regression.png",
       "classification_report": {
         "actividades_extracurriculares": {
-          "precision": 0.8,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.8275862068965517,
-          "support": 14.0
-        },
-        "admisiones": {
-          "precision": 0.9375,
-          "recall": 1.0,
-          "f1-score": 0.967741935483871,
-          "support": 15.0
-        },
-        "becas": {
-          "precision": 0.9230769230769231,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.8888888888888888,
-          "support": 14.0
-        },
-        "biblioteca_instalaciones": {
-          "precision": 0.7777777777777778,
-          "recall": 1.0,
-          "f1-score": 0.875,
-          "support": 14.0
-        },
-        "calendario_horarios": {
           "precision": 0.7647058823529411,
           "recall": 0.9285714285714286,
           "f1-score": 0.8387096774193549,
-          "support": 14.0
-        },
-        "contacto_directorio": {
-          "precision": 0.8,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.8275862068965517,
-          "support": 14.0
-        },
-        "costos_pagos": {
-          "precision": 0.8,
-          "recall": 0.5714285714285714,
-          "f1-score": 0.6666666666666666,
-          "support": 14.0
-        },
-        "estancias_estadias": {
-          "precision": 0.75,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.8,
-          "support": 14.0
-        },
-        "idiomas_ingles": {
-          "precision": 0.9285714285714286,
-          "recall": 0.9285714285714286,
-          "f1-score": 0.9285714285714286,
-          "support": 14.0
-        },
-        "oferta_educativa": {
-          "precision": 0.9333333333333333,
-          "recall": 1.0,
-          "f1-score": 0.9655172413793104,
-          "support": 14.0
-        },
-        "plataforma_sistemas": {
-          "precision": 0.7857142857142857,
-          "recall": 0.7857142857142857,
-          "f1-score": 0.7857142857142857,
-          "support": 14.0
-        },
-        "servicio_social": {
-          "precision": 0.9090909090909091,
-          "recall": 0.7142857142857143,
-          "f1-score": 0.8,
-          "support": 14.0
-        },
-        "servicios_escolares": {
-          "precision": 0.8333333333333334,
-          "recall": 0.7142857142857143,
-          "f1-score": 0.7692307692307693,
-          "support": 14.0
-        },
-        "titulacion": {
-          "precision": 0.8333333333333334,
-          "recall": 0.7142857142857143,
-          "f1-score": 0.7692307692307693,
-          "support": 14.0
-        },
-        "ubicacion_transporte": {
-          "precision": 0.9230769230769231,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.8888888888888888,
-          "support": 14.0
-        },
-        "accuracy": 0.8436018957345972,
-        "macro avg": {
-          "precision": 0.8466342753107461,
-          "recall": 0.8428571428571429,
-          "f1-score": 0.8399555310178227,
-          "support": 211.0
-        },
-        "weighted avg": {
-          "precision": 0.8470649185557186,
-          "recall": 0.8436018957345972,
-          "f1-score": 0.8405611537878036,
-          "support": 211.0
-        }
-      },
-      "f1_macro_cv_mean": 0.8624,
-      "f1_macro_cv_std": 0.0177,
-      "f1_macro_cv_folds": [
-        0.8466,
-        0.8587,
-        0.8959,
-        0.849,
-        0.8617
-      ]
-    },
-    "linear_svc_calibrated": {
-      "accuracy": 0.8673,
-      "precision_macro": 0.8733,
-      "recall_macro": 0.8667,
-      "f1_macro": 0.8649,
-      "errores_test": 28,
-      "total_test": 211,
-      "confusion_matrix_path": "reports/confusion_matrix_linear_svc_calibrated.png",
-      "classification_report": {
-        "actividades_extracurriculares": {
-          "precision": 0.8666666666666667,
-          "recall": 0.9285714285714286,
-          "f1-score": 0.896551724137931,
           "support": 14.0
         },
         "admisiones": {
@@ -170,235 +47,358 @@
           "support": 15.0
         },
         "becas": {
-          "precision": 0.9230769230769231,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.8888888888888888,
-          "support": 14.0
+          "precision": 0.9333333333333333,
+          "recall": 0.9333333333333333,
+          "f1-score": 0.9333333333333333,
+          "support": 15.0
         },
         "biblioteca_instalaciones": {
-          "precision": 0.7368421052631579,
-          "recall": 1.0,
-          "f1-score": 0.8484848484848485,
-          "support": 14.0
-        },
-        "calendario_horarios": {
           "precision": 0.8461538461538461,
           "recall": 0.7857142857142857,
           "f1-score": 0.8148148148148148,
           "support": 14.0
         },
-        "contacto_directorio": {
+        "calendario_horarios": {
           "precision": 0.8666666666666667,
-          "recall": 0.9285714285714286,
-          "f1-score": 0.896551724137931,
+          "recall": 0.8666666666666667,
+          "f1-score": 0.8666666666666667,
+          "support": 15.0
+        },
+        "contacto_directorio": {
+          "precision": 0.7692307692307693,
+          "recall": 0.7142857142857143,
+          "f1-score": 0.7407407407407407,
           "support": 14.0
         },
         "costos_pagos": {
-          "precision": 0.9,
-          "recall": 0.6428571428571429,
-          "f1-score": 0.75,
-          "support": 14.0
+          "precision": 0.8888888888888888,
+          "recall": 0.8888888888888888,
+          "f1-score": 0.8888888888888888,
+          "support": 18.0
         },
         "estancias_estadias": {
+          "precision": 1.0,
+          "recall": 0.8125,
+          "f1-score": 0.896551724137931,
+          "support": 16.0
+        },
+        "idiomas_ingles": {
+          "precision": 0.9166666666666666,
+          "recall": 0.7857142857142857,
+          "f1-score": 0.8461538461538461,
+          "support": 14.0
+        },
+        "oferta_educativa": {
           "precision": 0.75,
           "recall": 0.8571428571428571,
           "f1-score": 0.8,
           "support": 14.0
         },
-        "idiomas_ingles": {
-          "precision": 0.875,
-          "recall": 1.0,
-          "f1-score": 0.9333333333333333,
-          "support": 14.0
-        },
-        "oferta_educativa": {
-          "precision": 0.9333333333333333,
-          "recall": 1.0,
-          "f1-score": 0.9655172413793104,
-          "support": 14.0
-        },
         "plataforma_sistemas": {
-          "precision": 0.9230769230769231,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.8888888888888888,
-          "support": 14.0
+          "precision": 0.8181818181818182,
+          "recall": 0.9473684210526315,
+          "f1-score": 0.8780487804878049,
+          "support": 19.0
         },
         "servicio_social": {
+          "precision": 0.9444444444444444,
+          "recall": 1.0,
+          "f1-score": 0.9714285714285714,
+          "support": 17.0
+        },
+        "servicios_escolares": {
+          "precision": 0.8571428571428571,
+          "recall": 0.75,
+          "f1-score": 0.8,
+          "support": 16.0
+        },
+        "titulacion": {
+          "precision": 0.9333333333333333,
+          "recall": 0.9333333333333333,
+          "f1-score": 0.9333333333333333,
+          "support": 15.0
+        },
+        "ubicacion_transporte": {
           "precision": 0.9166666666666666,
           "recall": 0.7857142857142857,
           "f1-score": 0.8461538461538461,
           "support": 14.0
         },
-        "servicios_escolares": {
-          "precision": 0.8461538461538461,
-          "recall": 0.7857142857142857,
-          "f1-score": 0.8148148148148148,
-          "support": 14.0
-        },
-        "titulacion": {
-          "precision": 0.8333333333333334,
-          "recall": 0.7142857142857143,
-          "f1-score": 0.7692307692307693,
-          "support": 14.0
-        },
-        "ubicacion_transporte": {
-          "precision": 1.0,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.9230769230769231,
-          "support": 14.0
-        },
-        "accuracy": 0.8672985781990521,
+        "accuracy": 0.8695652173913043,
         "macro avg": {
-          "precision": 0.873288216771189,
-          "recall": 0.8666666666666668,
-          "f1-score": 0.8649205211561536,
-          "support": 211.0
+          "precision": 0.8725178742825803,
+          "recall": 0.8659489000278475,
+          "f1-score": 0.8661549482372756,
+          "support": 230.0
         },
         "weighted avg": {
-          "precision": 0.8733311775503609,
-          "recall": 0.8672985781990521,
-          "f1-score": 0.8652644997288732,
-          "support": 211.0
+          "precision": 0.8740805372518928,
+          "recall": 0.8695652173913043,
+          "f1-score": 0.8687676568857274,
+          "support": 230.0
         }
       },
-      "f1_macro_cv_mean": 0.8651,
-      "f1_macro_cv_std": 0.0107,
+      "f1_macro_cv_mean": 0.8615,
+      "f1_macro_cv_std": 0.0161,
       "f1_macro_cv_folds": [
-        0.8501,
-        0.8716,
-        0.8664,
-        0.8569,
-        0.8803
+        0.8699,
+        0.8303,
+        0.8724,
+        0.8617,
+        0.8732
       ]
     },
-    "multinomial_nb": {
-      "accuracy": 0.8389,
-      "precision_macro": 0.8429,
-      "recall_macro": 0.8381,
-      "f1_macro": 0.8355,
-      "errores_test": 34,
-      "total_test": 211,
-      "confusion_matrix_path": "reports/confusion_matrix_multinomial_nb.png",
+    "linear_svc_calibrated": {
+      "accuracy": 0.8783,
+      "precision_macro": 0.8785,
+      "recall_macro": 0.8752,
+      "f1_macro": 0.8734,
+      "errores_test": 28,
+      "total_test": 230,
+      "confusion_matrix_path": "reports/confusion_matrix_linear_svc_calibrated.png",
       "classification_report": {
         "actividades_extracurriculares": {
-          "precision": 0.9285714285714286,
-          "recall": 0.9285714285714286,
-          "f1-score": 0.9285714285714286,
+          "precision": 0.7777777777777778,
+          "recall": 1.0,
+          "f1-score": 0.875,
           "support": 14.0
         },
         "admisiones": {
-          "precision": 0.8333333333333334,
+          "precision": 0.8823529411764706,
           "recall": 1.0,
-          "f1-score": 0.9090909090909091,
+          "f1-score": 0.9375,
           "support": 15.0
         },
         "becas": {
-          "precision": 0.9166666666666666,
-          "recall": 0.7857142857142857,
-          "f1-score": 0.8461538461538461,
-          "support": 14.0
+          "precision": 0.9333333333333333,
+          "recall": 0.9333333333333333,
+          "f1-score": 0.9333333333333333,
+          "support": 15.0
         },
         "biblioteca_instalaciones": {
-          "precision": 0.8235294117647058,
-          "recall": 1.0,
-          "f1-score": 0.9032258064516129,
+          "precision": 0.7857142857142857,
+          "recall": 0.7857142857142857,
+          "f1-score": 0.7857142857142857,
           "support": 14.0
         },
         "calendario_horarios": {
-          "precision": 0.6666666666666666,
-          "recall": 0.7142857142857143,
-          "f1-score": 0.6896551724137931,
-          "support": 14.0
+          "precision": 0.8666666666666667,
+          "recall": 0.8666666666666667,
+          "f1-score": 0.8666666666666667,
+          "support": 15.0
         },
         "contacto_directorio": {
+          "precision": 0.75,
+          "recall": 0.6428571428571429,
+          "f1-score": 0.6923076923076923,
+          "support": 14.0
+        },
+        "costos_pagos": {
+          "precision": 0.9411764705882353,
+          "recall": 0.8888888888888888,
+          "f1-score": 0.9142857142857143,
+          "support": 18.0
+        },
+        "estancias_estadias": {
+          "precision": 1.0,
+          "recall": 0.8125,
+          "f1-score": 0.896551724137931,
+          "support": 16.0
+        },
+        "idiomas_ingles": {
           "precision": 0.8571428571428571,
           "recall": 0.8571428571428571,
           "f1-score": 0.8571428571428571,
           "support": 14.0
         },
-        "costos_pagos": {
-          "precision": 0.8,
-          "recall": 0.5714285714285714,
-          "f1-score": 0.6666666666666666,
-          "support": 14.0
-        },
-        "estancias_estadias": {
+        "oferta_educativa": {
           "precision": 0.7647058823529411,
           "recall": 0.9285714285714286,
           "f1-score": 0.8387096774193549,
           "support": 14.0
         },
-        "idiomas_ingles": {
-          "precision": 0.8125,
-          "recall": 0.9285714285714286,
-          "f1-score": 0.8666666666666667,
-          "support": 14.0
-        },
-        "oferta_educativa": {
-          "precision": 0.8666666666666667,
-          "recall": 0.9285714285714286,
-          "f1-score": 0.896551724137931,
-          "support": 14.0
-        },
         "plataforma_sistemas": {
-          "precision": 0.8571428571428571,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.8571428571428571,
-          "support": 14.0
+          "precision": 0.9,
+          "recall": 0.9473684210526315,
+          "f1-score": 0.9230769230769231,
+          "support": 19.0
         },
         "servicio_social": {
+          "precision": 0.9444444444444444,
+          "recall": 1.0,
+          "f1-score": 0.9714285714285714,
+          "support": 17.0
+        },
+        "servicios_escolares": {
+          "precision": 0.9285714285714286,
+          "recall": 0.8125,
+          "f1-score": 0.8666666666666667,
+          "support": 16.0
+        },
+        "titulacion": {
+          "precision": 0.9285714285714286,
+          "recall": 0.8666666666666667,
+          "f1-score": 0.896551724137931,
+          "support": 15.0
+        },
+        "ubicacion_transporte": {
           "precision": 0.9166666666666666,
           "recall": 0.7857142857142857,
           "f1-score": 0.8461538461538461,
           "support": 14.0
         },
-        "servicios_escolares": {
-          "precision": 0.9090909090909091,
-          "recall": 0.7142857142857143,
-          "f1-score": 0.8,
-          "support": 14.0
-        },
-        "titulacion": {
-          "precision": 0.8333333333333334,
-          "recall": 0.7142857142857143,
-          "f1-score": 0.7692307692307693,
-          "support": 14.0
-        },
-        "ubicacion_transporte": {
-          "precision": 0.8571428571428571,
-          "recall": 0.8571428571428571,
-          "f1-score": 0.8571428571428571,
-          "support": 14.0
-        },
-        "accuracy": 0.8388625592417062,
+        "accuracy": 0.8782608695652174,
         "macro avg": {
-          "precision": 0.8428773024361259,
-          "recall": 0.8380952380952381,
-          "f1-score": 0.83547367229236,
-          "support": 211.0
+          "precision": 0.878474945533769,
+          "recall": 0.8751949317738792,
+          "f1-score": 0.8734059788314515,
+          "support": 230.0
         },
         "weighted avg": {
-          "precision": 0.84283207035507,
-          "recall": 0.8388625592417062,
-          "f1-score": 0.8358225691492247,
-          "support": 211.0
+          "precision": 0.8828080217594283,
+          "recall": 0.8782608695652174,
+          "f1-score": 0.8772285097702832,
+          "support": 230.0
         }
       },
-      "f1_macro_cv_mean": 0.8406,
-      "f1_macro_cv_std": 0.0246,
+      "f1_macro_cv_mean": 0.8644,
+      "f1_macro_cv_std": 0.0102,
       "f1_macro_cv_folds": [
-        0.8055,
-        0.8458,
-        0.8817,
-        0.8333,
-        0.837
+        0.8685,
+        0.8454,
+        0.8632,
+        0.8748,
+        0.8702
+      ]
+    },
+    "multinomial_nb": {
+      "accuracy": 0.8391,
+      "precision_macro": 0.8518,
+      "recall_macro": 0.8338,
+      "f1_macro": 0.8355,
+      "errores_test": 37,
+      "total_test": 230,
+      "confusion_matrix_path": "reports/confusion_matrix_multinomial_nb.png",
+      "classification_report": {
+        "actividades_extracurriculares": {
+          "precision": 0.7692307692307693,
+          "recall": 0.7142857142857143,
+          "f1-score": 0.7407407407407407,
+          "support": 14.0
+        },
+        "admisiones": {
+          "precision": 0.7142857142857143,
+          "recall": 1.0,
+          "f1-score": 0.8333333333333334,
+          "support": 15.0
+        },
+        "becas": {
+          "precision": 0.9285714285714286,
+          "recall": 0.8666666666666667,
+          "f1-score": 0.896551724137931,
+          "support": 15.0
+        },
+        "biblioteca_instalaciones": {
+          "precision": 0.8461538461538461,
+          "recall": 0.7857142857142857,
+          "f1-score": 0.8148148148148148,
+          "support": 14.0
+        },
+        "calendario_horarios": {
+          "precision": 0.8,
+          "recall": 0.8,
+          "f1-score": 0.8,
+          "support": 15.0
+        },
+        "contacto_directorio": {
+          "precision": 0.8888888888888888,
+          "recall": 0.5714285714285714,
+          "f1-score": 0.6956521739130435,
+          "support": 14.0
+        },
+        "costos_pagos": {
+          "precision": 0.8421052631578947,
+          "recall": 0.8888888888888888,
+          "f1-score": 0.8648648648648649,
+          "support": 18.0
+        },
+        "estancias_estadias": {
+          "precision": 1.0,
+          "recall": 0.875,
+          "f1-score": 0.9333333333333333,
+          "support": 16.0
+        },
+        "idiomas_ingles": {
+          "precision": 0.9230769230769231,
+          "recall": 0.8571428571428571,
+          "f1-score": 0.8888888888888888,
+          "support": 14.0
+        },
+        "oferta_educativa": {
+          "precision": 0.9230769230769231,
+          "recall": 0.8571428571428571,
+          "f1-score": 0.8888888888888888,
+          "support": 14.0
+        },
+        "plataforma_sistemas": {
+          "precision": 0.72,
+          "recall": 0.9473684210526315,
+          "f1-score": 0.8181818181818182,
+          "support": 19.0
+        },
+        "servicio_social": {
+          "precision": 0.8095238095238095,
+          "recall": 1.0,
+          "f1-score": 0.8947368421052632,
+          "support": 17.0
+        },
+        "servicios_escolares": {
+          "precision": 0.8333333333333334,
+          "recall": 0.625,
+          "f1-score": 0.7142857142857143,
+          "support": 16.0
+        },
+        "titulacion": {
+          "precision": 0.9333333333333333,
+          "recall": 0.9333333333333333,
+          "f1-score": 0.9333333333333333,
+          "support": 15.0
+        },
+        "ubicacion_transporte": {
+          "precision": 0.8461538461538461,
+          "recall": 0.7857142857142857,
+          "f1-score": 0.8148148148148148,
+          "support": 14.0
+        },
+        "accuracy": 0.8391304347826087,
+        "macro avg": {
+          "precision": 0.8518489385857808,
+          "recall": 0.8338457254246728,
+          "f1-score": 0.8354947523757856,
+          "support": 230.0
+        },
+        "weighted avg": {
+          "precision": 0.8492527249003222,
+          "recall": 0.8391304347826087,
+          "f1-score": 0.8367257980940956,
+          "support": 230.0
+        }
+      },
+      "f1_macro_cv_mean": 0.8325,
+      "f1_macro_cv_std": 0.0108,
+      "f1_macro_cv_folds": [
+        0.8368,
+        0.8148,
+        0.8444,
+        0.8407,
+        0.8257
       ]
     }
   },
   "detector_ood": {
-    "detector_f1_macro_cv": 0.8857,
-    "detector_f1_macro_cv_std": 0.0303,
-    "detector_rechazo_ood_externas": 0.9,
-    "detector_ejemplos_fuera_dominio": 212
+    "detector_f1_macro_cv": 0.8883,
+    "detector_f1_macro_cv_std": 0.0068,
+    "detector_rechazo_ood_externas": 0.9333,
+    "detector_ejemplos_fuera_dominio": 215
   }
 }

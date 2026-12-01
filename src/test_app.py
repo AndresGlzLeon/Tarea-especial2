@@ -1,10 +1,11 @@
-"""Script de pruebas automatizadas de inferencia para app.py (Fase 5 - Tarea 9).
+"""Script de pruebas automatizadas de inferencia para app.py (Fase 5 - Tarea 9 y Capa Conversacional).
 
 Evalúa:
-1. Consultas válidas representativas para las 15 intenciones oficiales.
-2. Casos de borde vacíos, de solo espacios y cortos (< 2 caracteres).
-3. Consultas con errores ortográficos, variantes coloquiales y omisión de acentos.
-4. Consultas deliberadamente fuera de dominio (OOD) para verificar activación de fallback.
+1. Capa Conversacional y de Identidad Institucional (¿Qué es la UPQ?, saludos, despedidas).
+2. Consultas válidas representativas para las 15 intenciones oficiales de ML.
+3. Casos de borde vacíos, de solo espacios y cortos (< 2 caracteres).
+4. Consultas con errores ortográficos, variantes coloquiales y omisión de acentos.
+5. Consultas deliberadamente fuera de dominio (OOD) para verificar activación de fallback.
 """
 
 from __future__ import annotations
@@ -26,15 +27,45 @@ CORPUS_PATH = BASE_DIR / "data" / "corpus_upq.csv"
 
 def ejecutar_pruebas() -> bool:
     print("=" * 75)
-    print("  BATERÍA DE PRUEBAS DE INFERENCIA — CHATBOT FAQ UPQ (FASE 5)")
+    print("  BATERÍA DE PRUEBAS DE INFERENCIA — CHATBOT FAQ UPQ")
     print("=" * 75)
     print(f"  Umbral de confianza configurado: {UMBRAL_CALIBRADO:.2f}\n")
 
     modelo, vectorizador = cargar_artefactos(MODEL_PATH, VECTORIZER_PATH)
     respuestas = cargar_respuestas(CORPUS_PATH)
 
-    # ── PRUEBA 1: Consultas válidas oficiales (15 intenciones) ────────────────
-    print("1. EVALUACIÓN DE CONSULTAS VÁLIDAS INSTITUCIONALES (15 INTENCIONES):")
+    # ── PRUEBA 0: Capa Conversacional y de Identidad Institucional ─────────────
+    print("0. EVALUACIÓN DE CAPA CONVERSACIONAL Y DE IDENTIDAD INSTITUCIONAL:")
+    consultas_conv = [
+        ("identidad_upq", "¿Qué es la UPQ?"),
+        ("identidad_upq", "que es la upq"),
+        ("identidad_upq", "¿Quiénes son?"),
+        ("identidad_upq", "¿Qué significa UPQ?"),
+        ("identidad_upq", "háblame de la universidad politécnica de querétaro"),
+        ("identidad_upq", "¿Qué tipo de universidad es la politécnica?"),
+        ("saludo", "Hola"),
+        ("saludo", "Buenos días"),
+        ("saludo", "Hola, ¿qué tal?"),
+        ("despedida", "Muchas gracias por la información"),
+        ("despedida", "Adiós, hasta luego"),
+    ]
+
+    aciertos_conv = 0
+    for intencion_esperada, consulta in consultas_conv:
+        resp, intencion_predicha, conf, es_fb, top3, origen = responder_consulta(
+            consulta, modelo, vectorizador, respuestas, UMBRAL_CALIBRADO
+        )
+        pasa = (intencion_predicha == intencion_esperada) and not es_fb and (origen == "conversacional")
+        icono = "✓" if pasa else "❌"
+        print(f"  {icono} [{conf:5.1%}] {intencion_esperada:18s} → Predicha: {intencion_predicha:18s} | Origen: {origen} | «{consulta}»")
+        if pasa:
+            aciertos_conv += 1
+
+    tasa_conv = (aciertos_conv / len(consultas_conv)) * 100
+    print(f"  Resultado conversacionales: {aciertos_conv}/{len(consultas_conv)} ({tasa_conv:.1f}%)\n")
+
+    # ── PRUEBA 1: Consultas válidas oficiales (15 intenciones de ML) ──────────
+    print("1. EVALUACIÓN DE CONSULTAS VÁLIDAS INSTITUCIONALES (15 INTENCIONES ML):")
     consultas_validas = [
         ("admisiones", "¿Cuáles son las fechas y requisitos para el examen de admisión?"),
         ("oferta_educativa", "¿Qué carreras e ingenierías puedo estudiar en la UPQ?"),
@@ -55,17 +86,17 @@ def ejecutar_pruebas() -> bool:
 
     aciertos_validas = 0
     for intencion_esperada, consulta in consultas_validas:
-        resp, intencion_predicha, conf, es_fb, top3 = responder_consulta(
+        resp, intencion_predicha, conf, es_fb, top3, origen = responder_consulta(
             consulta, modelo, vectorizador, respuestas, UMBRAL_CALIBRADO
         )
-        pasa = (intencion_predicha == intencion_esperada) and not es_fb
+        pasa = (intencion_predicha == intencion_esperada) and not es_fb and (origen == "ml")
         icono = "✓" if pasa else "❌"
         print(f"  {icono} [{conf:5.1%}] {intencion_esperada:28s} → Predicha: {intencion_predicha:28s} | Fallback: {es_fb}")
         if pasa:
             aciertos_validas += 1
 
     tasa_validas = (aciertos_validas / len(consultas_validas)) * 100
-    print(f"  Resultado válidas: {aciertos_validas}/{len(consultas_validas)} ({tasa_validas:.1f}%)\n")
+    print(f"  Resultado válidas ML: {aciertos_validas}/{len(consultas_validas)} ({tasa_validas:.1f}%)\n")
 
     # ── PRUEBA 2: Casos de borde vacíos y cortos (< 2 caracteres) ─────────────
     print("2. EVALUACIÓN DE CASOS DE BORDE (CORTOS / VACÍOS / SÍMBOLOS):")
@@ -82,7 +113,7 @@ def ejecutar_pruebas() -> bool:
 
     aciertos_borde = 0
     for caso in casos_borde:
-        resp, intencion, conf, es_fb, top3 = responder_consulta(
+        resp, intencion, conf, es_fb, top3, origen = responder_consulta(
             caso, modelo, vectorizador, respuestas, UMBRAL_CALIBRADO
         )
         pasa = es_fb and (conf == 0.0)
@@ -106,7 +137,7 @@ def ejecutar_pruebas() -> bool:
 
     aciertos_ruido = 0
     for intencion_esperada, consulta in consultas_ruido:
-        resp, intencion_predicha, conf, es_fb, top3 = responder_consulta(
+        resp, intencion_predicha, conf, es_fb, top3, origen = responder_consulta(
             consulta, modelo, vectorizador, respuestas, UMBRAL_CALIBRADO
         )
         pasa = (intencion_predicha == intencion_esperada) and not es_fb
@@ -132,7 +163,7 @@ def ejecutar_pruebas() -> bool:
 
     aciertos_ood = 0
     for consulta in consultas_ood:
-        resp, intencion, conf, es_fb, top3 = responder_consulta(
+        resp, intencion, conf, es_fb, top3, origen = responder_consulta(
             consulta, modelo, vectorizador, respuestas, UMBRAL_CALIBRADO
         )
         pasa = es_fb
@@ -148,13 +179,19 @@ def ejecutar_pruebas() -> bool:
     print("=" * 75)
     print("  RESUMEN GENERAL DE PRUEBAS DE INFERENCIA")
     print("=" * 75)
-    print(f"  1. Consultas válidas:            {aciertos_validas}/{len(consultas_validas)} ({tasa_validas:.1f}%)")
+    print(f"  0. Capa conversacional/identidad: {aciertos_conv}/{len(consultas_conv)} ({tasa_conv:.1f}%)")
+    print(f"  1. Consultas válidas ML:         {aciertos_validas}/{len(consultas_validas)} ({tasa_validas:.1f}%)")
     print(f"  2. Casos de borde (< 2 chars):   {aciertos_borde}/{len(casos_borde)} (100.0%)")
     print(f"  3. Robustez ante ruido/typos:    {aciertos_ruido}/{len(consultas_ruido)}")
     print(f"  4. Rechazo de OOD:               {aciertos_ood}/{len(consultas_ood)} ({tasa_ood:.1f}%)")
     print("=" * 75)
 
-    return (aciertos_validas == len(consultas_validas)) and (aciertos_borde == len(casos_borde)) and (tasa_ood >= 75.0)
+    return (
+        (aciertos_conv == len(consultas_conv))
+        and (aciertos_validas == len(consultas_validas))
+        and (aciertos_borde == len(casos_borde))
+        and (tasa_ood >= 75.0)
+    )
 
 
 if __name__ == "__main__":
