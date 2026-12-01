@@ -36,10 +36,9 @@ UMBRAL_CALIBRADO = cargar_umbral_calibrado()
 MODEL_PATH = BASE_DIR / "models" / "modelo.pkl"
 VECTORIZER_PATH = BASE_DIR / "models" / "vectorizador.pkl"
 CORPUS_PATH = BASE_DIR / "data" / "corpus_upq.csv"
-# Conjunto independiente de prueba OOD (no se usa para entrenar el detector)
-PRUEBAS_OOD_PATH = BASE_DIR / "data" / "pruebas_ood.csv"
-# Conjunto de entrenamiento del detector OOD (solo para verificar que no se mezclen)
-ENTRENAMIENTO_OOD_PATH = BASE_DIR / "data" / "fuera_dominio.csv"
+# Preguntas fuera de dominio: las filas con uso="prueba" forman el conjunto
+# independiente de esta prueba; las de uso="entrenamiento" entrenan el detector.
+FUERA_DOMINIO_PATH = BASE_DIR / "data" / "fuera_dominio.csv"
 
 
 def cargar_detector_prueba():
@@ -53,16 +52,17 @@ def cargar_detector_prueba():
 
 
 def cargar_pruebas_ood() -> list[tuple[str, str]]:
-    """Lee data/pruebas_ood.csv (columnas categoria, texto) y verifica que ninguna
-    pregunta de prueba aparezca en el entrenamiento del detector tras limpiar_texto()."""
-    df = pd.read_csv(PRUEBAS_OOD_PATH, encoding="utf-8").dropna(subset=["categoria", "texto"])
+    """Lee las filas uso="prueba" de data/fuera_dominio.csv (columnas categoria, texto)
+    y verifica que ninguna aparezca entre las de uso="entrenamiento" tras limpiar_texto()."""
+    todas = pd.read_csv(FUERA_DOMINIO_PATH, encoding="utf-8").dropna(subset=["texto"])
+    df = todas[todas["uso"] == "prueba"].dropna(subset=["categoria"])
     entrenamiento = set(
-        pd.read_csv(ENTRENAMIENTO_OOD_PATH, encoding="utf-8")["texto"].astype(str).map(limpiar_texto)
+        todas.loc[todas["uso"] == "entrenamiento", "texto"].astype(str).map(limpiar_texto)
     )
     contaminadas = [t for t in df["texto"].astype(str) if limpiar_texto(t) in entrenamiento]
     if contaminadas:
         raise AssertionError(
-            "Preguntas de prueba presentes en data/fuera_dominio.csv (contaminación): "
+            "Preguntas de prueba repetidas en el entrenamiento del detector (contaminación): "
             + "; ".join(contaminadas)
         )
     return list(zip(df["categoria"].astype(str), df["texto"].astype(str)))
@@ -163,7 +163,7 @@ def ejecutar_pruebas() -> bool:
 
     # ── PRUEBA 4: Consultas fuera de dominio (OOD) ────────────────────────────
     print("4. EVALUACIÓN DE CONSULTAS FUERA DE DOMINIO (OOD):")
-    print(f"  Conjunto independiente: {PRUEBAS_OOD_PATH}")
+    print(f"  Conjunto independiente: {FUERA_DOMINIO_PATH} (uso = prueba)")
     detector = cargar_detector_prueba()
     # Las 8 consultas originales de esta prueba se conservan como una categoría más.
     consultas_ood = [("Originales test_app", c) for c in [

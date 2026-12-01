@@ -45,10 +45,14 @@ Este documento define los acuerdos de interfaz, formatos de datos, artefactos de
 
 ### Datos auxiliares de fuera de dominio
 
-| Archivo | Columnas | Uso | Regla |
-| :--- | :--- | :--- | :--- |
-| `data/fuera_dominio.csv` | `texto` | Ejemplos negativos (215 preguntas ajenas a la UPQ) para **entrenar** `models/detector_ood.pkl`. | No contiene respuestas; solo se usa en `src/entrenamiento.py`. |
-| `data/pruebas_ood.csv` | `categoria,texto` | Conjunto **independiente** (55 preguntas en 11 categorías) para **evaluar** el fallback en `src/test_app.py`. | Ninguna pregunta puede aparecer en `data/fuera_dominio.csv` tras `limpiar_texto`; `src/test_app.py` lo verifica y falla si hay contaminación. |
+Todas las preguntas ajenas a la UPQ viven en un solo archivo, `data/fuera_dominio.csv` (UTF-8), con las columnas `texto,uso,categoria`. No contiene respuestas.
+
+| Valor de `uso` | Filas | `categoria` | Para qué se usa |
+| :--- | :---: | :--- | :--- |
+| `entrenamiento` | 215 | vacía | Ejemplos negativos para **entrenar** `models/detector_ood.pkl` (`src/entrenamiento.py` filtra solo estas filas). |
+| `prueba` | 55 | 11 categorías (comida, deportes, trámites de gobierno, palabras ambiguas…) | Conjunto **independiente** para **evaluar** el fallback en `src/test_app.py`. Nunca se usa para entrenar. |
+
+- **Regla anti-contaminación:** ninguna pregunta con `uso=prueba` puede coincidir con una de `uso=entrenamiento` tras `limpiar_texto`; `src/test_app.py` lo verifica y falla si hay contaminación.
 
 ---
 
@@ -90,7 +94,7 @@ Este documento define los acuerdos de interfaz, formatos de datos, artefactos de
   3. `MultinomialNB()`
 - **Criterio de selección:** Mayor `F1-score macro` en el conjunto de prueba, respaldado por validación cruzada estratificada (5 folds), matrices de confusión, análisis de errores y justificación escrita en el notebook. **Ganador:** `CalibratedClassifierCV(LinearSVC)` con F1 macro test **0.8887** y CV **0.8694 ± 0.0209**.
 - **Calibración del umbral de fallback (`calibracion_ood`):** se compara la confianza máxima del modelo en las preguntas válidas de prueba contra 30 consultas fuera de dominio (`CONSULTAS_OOD`), se prueban umbrales de 0.10 a 0.89 y se elige el que maximiza *(% válidas aceptadas) + (% ajenas rechazadas)*. **Umbral final: 0.56**, guardado en `reports/metrics.json` (`umbral_fallback_calibrado`).
-- **Detector fuera de dominio (`entrenar_detector_ood`):** `Pipeline` con el mismo vectorizador híbrido + `CalibratedClassifierCV(LinearSVC(class_weight="balanced"), cv=3)`, entrenado con las preguntas del corpus (clase 1) y `data/fuera_dominio.csv` (clase 0). Se evalúa con CV 5-fold (F1 macro 0.8876 ± 0.0153) y con `CONSULTAS_OOD`, que no forman parte de su entrenamiento.
+- **Detector fuera de dominio (`entrenar_detector_ood`):** `Pipeline` con el mismo vectorizador híbrido + `CalibratedClassifierCV(LinearSVC(class_weight="balanced"), cv=3)`, entrenado con las preguntas del corpus (clase 1) y las filas `uso=entrenamiento` de `data/fuera_dominio.csv` (clase 0). Se evalúa con CV 5-fold (F1 macro 0.8876 ± 0.0153) y con `CONSULTAS_OOD`, que no forman parte de su entrenamiento.
   - `python src/entrenamiento.py --solo-detector` reentrena únicamente el detector, sin tocar `modelo.pkl`, `vectorizador.pkl` ni `reports/metrics.json`.
 - **Artefactos exportados (`exportar_artefactos`, con `joblib.dump` y versionados en Git):**
   - `models/vectorizador.pkl`: `FeatureUnion` TF-IDF entrenado.
@@ -129,7 +133,7 @@ Este documento define los acuerdos de interfaz, formatos de datos, artefactos de
 
 - **Protección de `main`:** Prohibido hacer `push` directo a la rama `main`. Todo cambio debe integrarse mediante Pull Request revisado por al menos otro integrante del equipo.
 - **Ramas oficiales de trabajo:**
-  - `feat/datos`: Expansión, curaduría y validación de `data/corpus_upq.csv`, `data/fuera_dominio.csv`, `data/pruebas_ood.csv` y `src/validate_corpus.py`.
+  - `feat/datos`: Expansión, curaduría y validación de `data/corpus_upq.csv`, `data/fuera_dominio.csv` y `src/validate_corpus.py`.
   - `feat/modelo`: Mejoras en `src/preprocess.py`, `src/entrenamiento.py`, `notebooks/entrenamiento_evaluacion.ipynb`, artefactos en `models/` y reportes en `reports/`.
   - `feat/interfaz`: Desarrollo en `src/inferencia.py`, `app.py`, `src/historial.py`, `requirements.txt`, `README.md` y `docs/`.
 - **Regla obligatoria antes de abrir un Pull Request:**

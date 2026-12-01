@@ -12,7 +12,7 @@ Chatbot local para responder preguntas frecuentes de la Universidad Politécnica
 
 ## Cómo funciona
 
-- **Corpus (`data/corpus_upq.csv`):** 1206 preguntas en 15 intenciones (de 70 a 98 variantes por intención), con columnas `texto`, `intencion` y `respuesta_oficial` (una respuesta oficial por intención). `data/fuera_dominio.csv` tiene 215 preguntas ajenas a la UPQ para entrenar el detector de fallback, y `data/pruebas_ood.csv` tiene 55 preguntas ajenas distintas (11 categorías) que solo se usan para evaluarlo en `src/test_app.py`.
+- **Corpus (`data/corpus_upq.csv`):** 1206 preguntas en 15 intenciones (de 70 a 98 variantes por intención), con columnas `texto`, `intencion` y `respuesta_oficial` (una respuesta oficial por intención). `data/fuera_dominio.csv` reúne las preguntas ajenas a la UPQ en columnas `texto`, `uso` y `categoria`: 215 con `uso=entrenamiento` entrenan el detector de fallback y 55 distintas con `uso=prueba` (11 categorías) solo se usan para evaluarlo en `src/test_app.py`.
 - **Preprocesamiento (`src/preprocess.py`):** `limpiar_texto` pasa a minúsculas, quita acentos y signos de puntuación, y normaliza espacios. La misma función se usa al entrenar y en la app.
 - **Vectorización TF-IDF híbrida:** `crear_vectorizador()` en `src/entrenamiento.py` une con `FeatureUnion` dos TF-IDF con `sublinear_tf=True`:
   - n-gramas de **palabras** `(1, 2)`: capturan términos y frases como "servicio social";
@@ -38,7 +38,7 @@ Conjunto de prueba: 242 preguntas (20 % estratificado). Fuente: `reports/metrics
 - **Modelo seleccionado:** `LinearSVC` calibrado. Tiene el mejor F1 macro en prueba y en validación cruzada, y la calibración de Platt le da `predict_proba`, necesario para el umbral de fallback.
 - **Umbral de fallback calibrado:** 0.56 (acepta el 81 % de las preguntas válidas del test y rechaza el 80 % de las consultas ajenas de calibración).
 - **Detector fuera de dominio:** F1 macro CV 0.8876 ± 0.0153; rechaza el 90 % de consultas ajenas no vistas en su entrenamiento.
-- **Prueba independiente de fallback (`src/test_app.py` con `data/pruebas_ood.csv`):** el sistema completo rechaza 54 de 63 preguntas ajenas (85.7 %). Las que se escapan comparten vocabulario con la UPQ, por ejemplo "credencial del INE", "inscripción al gimnasio" o "¿qué idioma se habla en Brasil?".
+- **Prueba independiente de fallback (`src/test_app.py` con las filas `uso=prueba` de `data/fuera_dominio.csv`):** el sistema completo rechaza 54 de 63 preguntas ajenas (85.7 %). Las que se escapan comparten vocabulario con la UPQ, por ejemplo "credencial del INE", "inscripción al gimnasio" o "¿qué idioma se habla en Brasil?".
 - **Análisis de errores:** la intención más difícil es `contacto_directorio` (F1 0.71), porque sus preguntas mencionan el tema del trámite. 19 de los 27 errores tienen confianza menor al umbral, así que en la app se responden con el fallback. Detalle en el notebook.
 
 ## Estructura
@@ -49,8 +49,7 @@ chatbot-upq/
 │   └── config.toml                 # Configuración de la interfaz de Streamlit
 ├── data/
 │   ├── corpus_upq.csv              # Corpus: texto, intencion, respuesta_oficial
-│   ├── fuera_dominio.csv           # Preguntas ajenas a la UPQ (entrenamiento del detector)
-│   └── pruebas_ood.csv             # Preguntas ajenas para probar el fallback (no se usan al entrenar)
+│   └── fuera_dominio.csv           # Preguntas ajenas a la UPQ (uso: entrenamiento / prueba)
 ├── docs/
 │   ├── CONTRATOS.md
 │   └── CRONOGRAMA.md

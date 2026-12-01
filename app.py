@@ -67,11 +67,8 @@ SUGERENCIAS = [
     "¿Cómo recupero mi contraseña del SII?",
 ]
 
-AVATARES = {"user": "🧑‍🎓", "assistant": "🎓"}
-
 st.set_page_config(
     page_title="Asistente UPQ",
-    page_icon="🎓",
     layout="centered",
 )
 
@@ -139,7 +136,7 @@ def mostrar_respuesta(mensaje: dict, modo_depuracion: bool) -> None:
     st.markdown(mensaje["content"])
     intencion = mensaje.get("intencion", "")
     if not mensaje.get("es_fallback") and intencion in TEMAS:
-        st.caption(f"📘 Respuesta oficial · Tema: **{TEMAS[intencion]}**")
+        st.caption(f"Respuesta oficial · Tema: **{TEMAS[intencion]}**")
     if modo_depuracion:
         mostrar_depuracion(
             intencion or "desconocida",
@@ -152,7 +149,7 @@ def mostrar_respuesta(mensaje: dict, modo_depuracion: bool) -> None:
 def barra_lateral() -> tuple[float, bool]:
     """Configuración, información del modelo e historial. Devuelve (umbral, depuración)."""
     with st.sidebar:
-        st.button("➕ Nuevo chat", use_container_width=True, type="primary", on_click=nuevo_chat)
+        st.button("Nuevo chat", use_container_width=True, on_click=nuevo_chat)
 
         st.subheader("Historial")
         chats = listar_chats(HISTORIAL_DIR)
@@ -165,21 +162,20 @@ def barra_lateral() -> tuple[float, bool]:
                 chat["titulo"],
                 key=f"abrir_{chat['id']}",
                 use_container_width=True,
-                type="secondary",
-                icon="💬" if activo else None,
+                type="primary" if activo else "secondary",
                 help=f"Última actividad: {chat['actualizado'].replace('T', ' ')}",
             ):
                 st.session_state.chat_id = chat["id"]
                 st.session_state.messages = cargar_chat(HISTORIAL_DIR, chat["id"])
                 st.rerun()
-            if col_borrar.button("🗑", key=f"borrar_{chat['id']}", help="Eliminar chat"):
+            if col_borrar.button("", icon=":material/delete:", key=f"borrar_{chat['id']}", help="Eliminar chat"):
                 eliminar_chat(HISTORIAL_DIR, chat["id"])
                 if activo:
                     nuevo_chat()
                 st.rerun()
 
         st.divider()
-        with st.expander("⚙️ Configuración"):
+        with st.expander("Configuración"):
             umbral = st.slider(
                 "Umbral de confianza (fallback)",
                 min_value=0.0,
@@ -200,7 +196,7 @@ def barra_lateral() -> tuple[float, bool]:
 
         resumen = cargar_resumen_modelo(inferencia.METRICS_PATH)
         if resumen:
-            with st.expander("📊 Acerca del modelo"):
+            with st.expander("Acerca del modelo"):
                 st.markdown(
                     f"- **Clasificador:** `{resumen['modelo']}`\n"
                     "- **Vectorización:** TF-IDF (palabras + caracteres)\n"
@@ -219,7 +215,7 @@ def main() -> None:
 
     umbral_confianza, modo_depuracion = barra_lateral()
 
-    st.title("🎓 Asistente virtual UPQ", anchor=False)
+    st.title("Asistente virtual UPQ", anchor=False)
     st.caption(
         "Resuelve dudas frecuentes de la Universidad Politécnica de Querétaro con "
         "información oficial. Funciona de forma local con clasificación supervisada "
@@ -246,7 +242,7 @@ def main() -> None:
     # Chat vacío: bienvenida y preguntas de ejemplo
     sugerencia = None
     if not st.session_state.messages:
-        with st.chat_message("assistant", avatar=AVATARES["assistant"]):
+        with st.chat_message("assistant"):
             st.markdown(
                 "¡Hola! Soy el asistente virtual de la UPQ. Pregúntame sobre admisiones, "
                 "carreras, costos, becas, trámites escolares, estadías, titulación y más. "
@@ -261,7 +257,7 @@ def main() -> None:
 
     # Historial de la conversación actual
     for mensaje in st.session_state.messages:
-        with st.chat_message(mensaje["role"], avatar=AVATARES[mensaje["role"]]):
+        with st.chat_message(mensaje["role"]):
             if mensaje["role"] == "assistant":
                 mostrar_respuesta(mensaje, modo_depuracion)
             else:
@@ -272,7 +268,7 @@ def main() -> None:
         return
 
     st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user", avatar=AVATARES["user"]):
+    with st.chat_message("user"):
         st.markdown(prompt)
 
     respuesta, intencion, confianza, es_fallback, top3 = responder_consulta(

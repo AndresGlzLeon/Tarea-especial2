@@ -51,6 +51,7 @@ REPORTS_DIR = BASE_DIR / "reports"
 VECTORIZER_OUTPUT = MODELS_DIR / "vectorizador.pkl"
 MODEL_OUTPUT = MODELS_DIR / "modelo.pkl"
 METRICS_OUTPUT = REPORTS_DIR / "metrics.json"
+# Preguntas ajenas a la UPQ. Columna `uso`: "entrenamiento" (detector) o "prueba" (src/test_app.py)
 OOD_DATA_PATH = BASE_DIR / "data" / "fuera_dominio.csv"
 DETECTOR_OUTPUT = MODELS_DIR / "detector_ood.pkl"
 
@@ -414,6 +415,7 @@ def entrenar_detector_ood(X_dominio: pd.Series) -> tuple[Pipeline, dict[str, flo
     print("  DETECTOR DE CONSULTAS FUERA DE DOMINIO")
     print("=" * 70)
     df_ood = pd.read_csv(OOD_DATA_PATH, encoding="utf-8").dropna(subset=["texto"])
+    df_ood = df_ood[df_ood["uso"] == "entrenamiento"]  # las filas "prueba" nunca se entrenan
     X_ood = df_ood["texto"].astype(str).apply(limpiar_texto)
     X_bin = pd.concat([X_dominio, X_ood], ignore_index=True)
     y_bin = np.r_[np.ones(len(X_dominio), dtype=int), np.zeros(len(X_ood), dtype=int)]
